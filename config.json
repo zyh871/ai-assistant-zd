@@ -1,0 +1,54 @@
+{
+    "ai": {
+        "provider": "ollama",
+        "ollama": {
+            "base_url": "http://localhost:11434",
+            "model": "qwen3:4b",
+            "temperature": 0.1
+        },
+        "openai": {
+            "api_key": "",
+            "model": "gpt-3.5-turbo"
+        }
+    },
+    "input": {
+        "mode": "hotkey",
+        "mouse_button": "left",
+        "hotkey": "f2",
+        "enable_area_filter": false,
+        "trigger_area": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 1920,
+            "y2": 1080
+        }
+    },
+    "typing": {
+        "min_delay": 10.0,
+        "max_delay": 20.0,
+        "punctuation_delay": 0.2,
+        "use_clipboard": true
+    },
+    "slow_typing": {
+        "enabled": true,
+        "chars_per_minute": 3,
+        "hotkey_to_current_window": "f9",
+        "hotkey_to_word": "f10",
+        "hotkey_stop": "esc"
+    },
+    "clipboard": {
+        "monitoring_enabled": false,
+        "auto_detect": true
+    },
+    "knowledge_base": {
+        "formats": [
+            "docx",
+            "pdf",
+            "txt",
+            "md"
+        ],
+        "enable_fuzzy_match": true,
+        "match_threshold": 0.6,
+        "fallback_to_ai": true
+    }
+}
