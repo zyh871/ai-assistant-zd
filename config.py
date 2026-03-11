@@ -1,5 +1,5 @@
 """
-配置管理模块
+配置管理模块 - 精简版
 """
 import json
 import os
@@ -13,7 +13,7 @@ class Config:
         self.load()
 
     def load_default_config(self):
-        """加载默认配置"""
+        """加载默认配置（仅保留核心项）"""
         return {
             "ai": {
                 "provider": "ollama",
@@ -21,43 +21,12 @@ class Config:
                     "base_url": "http://localhost:11434",
                     "model": "llama2",
                     "temperature": 0.1
-                },
-                "openai": {
-                    "api_key": "",
-                    "model": "gpt-3.5-turbo"
                 }
             },
             "input": {
-                "mode": "hotkey",
-                "mouse_button": "left",
-                "hotkey": "f9",          # 为避免与独立F8冲突，默认改为f9
-                "enable_area_filter": False,
-                "trigger_area": {
-                    "x1": 0, "y1": 0,
-                    "x2": 1920, "y2": 1080
-                }
-            },
-            "typing": {
-                "min_delay": 0.05,
-                "max_delay": 0.2,
-                "punctuation_delay": 0.2,
-                "use_clipboard": False
-            },
-            "slow_typing": {
-                "enabled": True,
-                "chars_per_minute": 3,
-                "hotkey_to_current_window": "f9",
-                "hotkey_to_word": "f10",
-                "hotkey_stop": "esc"
-            },
-            "clipboard": {
-                "monitoring_enabled": False,
-                "auto_detect": True
+                "hotkey": "f8"
             },
             "knowledge_base": {
-                "formats": ["docx", "pdf", "txt", "md"],
-                "enable_fuzzy_match": True,
-                "match_threshold": 0.6,
                 "fallback_to_ai": True
             }
         }
