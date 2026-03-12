@@ -140,7 +140,7 @@ class AnswerGUI:
 
     # ========== 托盘图标相关 ==========
     def setup_tray(self):
-        # 创建图标（一个简单的蓝色方块，可自定义）
+        # 创建图标
         image = Image.new('RGB', (64, 64), color='blue')
         draw = ImageDraw.Draw(image)
         draw.rectangle((16, 16, 48, 48), fill='white')
@@ -167,6 +167,6 @@ class AnswerGUI:
         self.root.destroy()
 
     def run(self):
-        # 启动托盘图标线程（守护线程，随主线程退出）
+        # 启动托盘图标线程
         threading.Thread(target=self.tray_icon.run, daemon=True).start()
         self.root.mainloop()

@@ -28,7 +28,7 @@ class LLMProvider(ABC):
 class OllamaProvider(LLMProvider):
     """Ollama本地大语言模型提供商"""
 
-    def __init__(self, base_url="http://localhost:11434", model="llama2", temperature=0.1):
+    def __init__(self, base_url="http://localhost:11434", model="qwen3:4b", temperature=0.1):
         self.base_url = base_url.rstrip('/')
         self.model = model
         self.temperature = temperature
@@ -104,7 +104,7 @@ class LocalAI:
         if provider_type == "ollama":
             self.provider = OllamaProvider(
                 base_url=kwargs.get("base_url", "http://localhost:11434"),
-                model=kwargs.get("model", "llama2"),
+                model=kwargs.get("model", "qwen3:4b"),
                 temperature=kwargs.get("temperature", 0.1)
             )
         # 可以扩展支持其他提供商

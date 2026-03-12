@@ -13,13 +13,13 @@ class Config:
         self.load()
 
     def load_default_config(self):
-        """加载默认配置（仅保留核心项）"""
+        """加载默认配置"""
         return {
             "ai": {
                 "provider": "ollama",
                 "ollama": {
                     "base_url": "http://localhost:11434",
-                    "model": "llama2",
+                    "model": "qwen3:4b",
                     "temperature": 0.1
                 }
             },

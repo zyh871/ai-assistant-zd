@@ -30,7 +30,7 @@ class AutoAnswerCore:
             self.ai_service.initialize(
                 "ollama",
                 base_url=ollama_cfg.get("base_url", "http://localhost:11434"),
-                model=ollama_cfg.get("model", "llama2"),
+                model=ollama_cfg.get("model", "qwen3:4b"),
                 temperature=ollama_cfg.get("temperature", 0.1)
             )
 
