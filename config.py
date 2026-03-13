@@ -28,6 +28,10 @@ class Config:
             },
             "knowledge_base": {
                 "fallback_to_ai": True
+            },
+            "typing": {                      # 新增打字设置
+                "speed": 0.05,               # 基础延迟（秒/字）
+                "random_pause": False        # 是否启用随机卡顿
             }
         }
 

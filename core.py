@@ -1,6 +1,8 @@
 import threading
 import time
 import pyautogui
+import random
+from unicode_input import send_unicode_char   # 直接发送单个字符
 import pyperclip
 from config import config
 from ai_service import LocalAI
@@ -13,6 +15,8 @@ class AutoAnswerCore:
         self.questions = []          # 题目列表
         self.answers = {}             # 题目 -> 答案文本
         self.current_question = None  # 当前选中的题目
+        self.typing_speed = 0.05          # 默认打字速度（秒/字）
+        self.typing_random_pause = False  # 是否随机卡顿
 
         # 核心组件
         self.parser_manager = DocumentParserManager()
@@ -33,6 +37,10 @@ class AutoAnswerCore:
                 model=ollama_cfg.get("model", "qwen3:4b"),
                 temperature=ollama_cfg.get("temperature", 0.1)
             )
+        # 读取打字设置
+        typing_cfg = config.get("typing", {})
+        self.typing_speed = typing_cfg.get("speed", 0.05)
+        self.typing_random_pause = typing_cfg.get("random_pause", False)
 
     def load_document(self, file_path):
         """加载文档题库"""
@@ -55,7 +63,18 @@ class AutoAnswerCore:
         return False
 
     def _type_answer(self, answer):
-        type_unicode_string(answer, interval=0.05)
+        """模拟人工打字，支持速度和随机卡顿"""
+        for ch in answer:
+        # 计算本次延迟
+            delay = self.typing_speed
+            if self.typing_random_pause:
+            # 随机波动 ±50%
+                delay = self.typing_speed * (0.5 + random.random())
+                # 5% 概率额外增加一个长停顿（0.3秒）
+                if random.random() < 0.05:
+                    delay += 0.3
+            time.sleep(delay)
+            send_unicode_char(ch)
 
     def output_answer(self):
         """输出当前题目的答案"""
@@ -105,3 +124,4 @@ class AutoAnswerCore:
     def test_ai_connection(self):
         """测试AI连接"""
         return self.ai_service.is_ready()
+    

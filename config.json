@@ -12,5 +12,9 @@
     },
     "knowledge_base": {
         "fallback_to_ai": true
+    },
+    "typing": {
+        "speed": 0.4979952830188679,
+        "random_pause": false
     }
 }

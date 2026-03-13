@@ -65,7 +65,7 @@ def send_unicode_char(char):
     ctypes.windll.user32.SendInput(1, ctypes.byref(input_down), ctypes.sizeof(INPUT))
     ctypes.windll.user32.SendInput(1, ctypes.byref(input_up), ctypes.sizeof(INPUT))
 
-def type_unicode_string(text, interval=500.0):
+def type_unicode_string(text, interval=5.0):
     """模拟逐字输入 Unicode 字符串"""
     for ch in text:
         send_unicode_char(ch)

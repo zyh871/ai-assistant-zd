@@ -15,6 +15,7 @@ class AnswerGUI:
         self.root = tk.Tk()
         self.root.title("自动化答题助手")
         self.root.geometry("700x500")
+        self.random_pause_var = tk.BooleanVar(value=self.core.typing_random_pause)
         self.create_widgets()
         self.register_hotkey()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)  # 关闭按钮隐藏到托盘
@@ -71,12 +72,46 @@ class AnswerGUI:
         self.ai_status_label.pack(side="left", padx=5)
         ttk.Button(frame_ai, text="测试连接", command=self.test_ai).pack(side="left", padx=5)
 
+        # ========== 打字设置区域 ==========
+        frame_typing = ttk.LabelFrame(self.root, text="打字设置", padding=5)
+        frame_typing.pack(fill="x", padx=10, pady=5)
+
+        # 速度滑块
+        ttk.Label(frame_typing, text="速度 (秒/字):").pack(side="left", padx=5)
+        self.speed_var = tk.DoubleVar(value=self.core.typing_speed)
+        speed_scale = ttk.Scale(frame_typing, from_=0.01, to=1.0, orient="horizontal",
+                        variable=self.speed_var, command=self.on_speed_change)
+        speed_scale.pack(side="left", fill="x", expand=True, padx=5)
+        self.speed_label = ttk.Label(frame_typing, text=f"{self.core.typing_speed:.2f}s")
+        self.speed_label.pack(side="left", padx=5)
+
+        # 随机卡顿复选框
+        ttk.Checkbutton(frame_typing, text="2.0", variable=self.random_pause_var,
+                command=self.on_random_pause_change).pack(side="left", padx=10)
+        
+
         # 状态栏
         self.status_var = tk.StringVar(value="就绪")
         status_bar = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(side="bottom", fill="x")
 
         self.update_ai_status()
+
+
+    def on_speed_change(self, value):
+        """速度滑块改变时调用"""
+        speed = float(value)
+        self.speed_label.config(text=f"{speed:.2f}s")
+        self.core.typing_speed = speed
+        config.set("typing.speed", speed)
+        config.save()
+
+    def on_random_pause_change(self):
+        """随机卡顿复选框改变时调用"""
+        value = self.random_pause_var.get()
+        self.core.typing_random_pause = value
+        config.set("typing.random_pause", value)
+        config.save()
 
     def load_bank(self):
         formats = [
