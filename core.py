@@ -85,16 +85,18 @@ class AutoAnswerCore:
         return False
 
     def output_ai_answer(self, question=None, context=""):
-        """使用AI生成并输出答案"""
         if not self.ai_service.is_ready():
             return False
-
         if question is None:
             question = self.current_question
         if question:
-            answer = self.ai_service.generate_answer(question, context)
-            threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
-            return True
+            try:
+                answer = self.ai_service.generate_answer(question, context)
+                threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
+                return True
+            except Exception as e:
+                print(f"AI生成失败: {e}")
+                return False
         return False
 
     def output_answer_from_clipboard(self):
