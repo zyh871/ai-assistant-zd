@@ -65,13 +65,6 @@ class AnswerGUI:
         frame_trigger.pack(fill="x", padx=10, pady=5)
         ttk.Button(frame_trigger, text="从剪贴板匹配并输出 (F8)", command=self.trigger_output).pack(side="left", padx=5)
 
-        # AI状态
-        frame_ai = ttk.LabelFrame(self.root, text="AI状态", padding=5)
-        frame_ai.pack(fill="x", padx=10, pady=5)
-        self.ai_status_label = ttk.Label(frame_ai, text="AI状态: 未初始化")
-        self.ai_status_label.pack(side="left", padx=5)
-        ttk.Button(frame_ai, text="测试连接", command=self.test_ai).pack(side="left", padx=5)
-
         # ========== 打字设置区域 ==========
         frame_typing = ttk.LabelFrame(self.root, text="打字设置", padding=5)
         frame_typing.pack(fill="x", padx=10, pady=5)
@@ -86,7 +79,7 @@ class AnswerGUI:
         self.speed_label.pack(side="left", padx=5)
 
         # 随机卡顿复选框
-        ttk.Checkbutton(frame_typing, text="2.0", variable=self.random_pause_var,
+        ttk.Checkbutton(frame_typing, text="随机卡顿", variable=self.random_pause_var,
                 command=self.on_random_pause_change).pack(side="left", padx=10)
         
 
@@ -94,8 +87,6 @@ class AnswerGUI:
         self.status_var = tk.StringVar(value="就绪")
         status_bar = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(side="bottom", fill="x")
-
-        self.update_ai_status()
 
 
     def on_speed_change(self, value):
@@ -153,25 +144,7 @@ class AnswerGUI:
         if self.core.output_answer_from_clipboard():
             self.status_var.set("已输出答案")
         else:
-            self.status_var.set("未匹配到题目且AI不可用或剪贴板为空")
-
-    def test_ai(self):
-        def test():
-            self.status_var.set("正在测试AI连接...")
-            is_ready = self.core.test_ai_connection()
-            self.root.after(0, lambda: self.update_ai_status())
-            if is_ready:
-                self.root.after(0, lambda: messagebox.showinfo("成功", "AI服务连接正常！"))
-            else:
-                self.root.after(0, lambda: messagebox.showwarning("警告", "AI服务连接失败，请检查Ollama是否启动"))
-        threading.Thread(target=test, daemon=True).start()
-
-    def update_ai_status(self):
-        status = self.core.get_ai_status()
-        status_text = f"AI状态: {status.get('status', '未知')}"
-        if status.get('provider'):
-            status_text += f" ({status['provider']})"
-        self.ai_status_label.config(text=status_text)
+            self.status_var.set("未匹配到题目或剪贴板为空")
 
     # ========== 托盘图标相关 ==========
     def setup_tray(self):

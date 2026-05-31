@@ -1,17 +1,6 @@
 {
-    "ai": {
-        "provider": "ollama",
-        "ollama": {
-            "base_url": "http://localhost:11434",
-            "model": "qwen3:4b",
-            "temperature": 0.1
-        }
-    },
     "input": {
         "hotkey": "f8"
-    },
-    "knowledge_base": {
-        "fallback_to_ai": true
     },
     "typing": {
         "speed": 0.4979952830188679,
