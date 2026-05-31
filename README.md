@@ -38,39 +38,6 @@ pip install -r requirements.txt
 3. 在GUI中加载题库文件
 4. 按下配置的热键（默认 F8）触发答题
 
-## 配置说明
-
-编辑项目根目录下的 `config.json` 文件：
-
-```json
-{
-    "ai": {
-        "provider": "ollama",
-        "ollama": {
-            "base_url": "http://localhost:11434",
-            "model": "qwen3:4b",
-            "temperature": 0.1
-        }
-    },
-    "input": {
-        "hotkey": "f8"
-    },
-    "knowledge_base": {
-        "fallback_to_ai": true
-    }
-}
-```
-
-### 配置项说明
-
-| 配置项 | 说明 |
-|--------|------|
-| `ai.provider` | AI 提供商，目前支持 "ollama" |
-| `ai.ollama.base_url` | Ollama 服务地址 |
-| `ai.ollama.model` | 使用的模型名称 |
-| `ai.ollama.temperature` | 生成温度，值越小越确定性 |
-| `input.hotkey` | 触发答题的热键，如 "f8"、"ctrl+shift+a" |
-| `knowledge_base.fallback_to_ai` | 未匹配时是否调用 AI 生成答案 |
 
 ## 题库格式
 
