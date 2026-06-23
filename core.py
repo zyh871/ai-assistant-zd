@@ -16,6 +16,7 @@ class AutoAnswerCore:
         self.current_question = None  # 当前选中的题目
         self.typing_speed = 0.05          # 默认打字速度（秒/字）
         self.typing_random_pause = False  # 是否随机卡顿
+        self.auto_enter_on_symbol = True   # 是否在遇到特定符号时自动触发Enter
 
         # 核心组件
         self.parser_manager = DocumentParserManager()
@@ -26,7 +27,6 @@ class AutoAnswerCore:
 
     def _load_config(self):
         """从配置加载设置"""
-        # 读取打字设置
         typing_cfg = config.get("typing", {})
         self.typing_speed = typing_cfg.get("speed", 0.05)
         self.typing_random_pause = typing_cfg.get("random_pause", False)
@@ -52,18 +52,16 @@ class AutoAnswerCore:
         return False
 
     def _type_answer(self, answer):
-        """模拟人工打字，支持速度和随机卡顿"""
+        """模拟人工打字，支持速度和随机卡顿，在遇到特定符号时自动触发Enter"""
         for ch in answer:
-        # 计算本次延迟
             delay = self.typing_speed
             if self.typing_random_pause:
-            # 随机波动 ±50%
                 delay = self.typing_speed * (0.5 + random.random())
-                # 5% 概率额外增加一个长停顿（0.3秒）
                 if random.random() < 0.05:
                     delay += 0.3
             time.sleep(delay)
-            send_unicode_char(ch)
+            
+            send_unicode_char(ch, auto_enter=self.auto_enter_on_symbol)
 
     def output_answer(self):
         """输出当前题目的答案"""
@@ -79,7 +77,6 @@ class AutoAnswerCore:
         if not clipboard_text:
             return False
 
-        # 模糊匹配
         best, ratio = match_question(clipboard_text, self.questions)
         if best:
             self.set_current_question(best)
