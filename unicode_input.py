@@ -81,8 +81,8 @@ def send_unicode_char(char, auto_enter=False):
         _send_enter_key()
     else:
         _send_key_event_unicode(char)
-        
-        if auto_enter and char in (':', ';'):
+
+        if auto_enter and char in (':', ';', '。'):
             _send_enter_key()
 
 def type_unicode_string(text, interval=5.0, auto_enter=False):
