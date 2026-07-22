@@ -14,11 +14,11 @@ class AnswerGUI:
         self.core.input_handler = InputHandlerManager()
         self.root = tk.Tk()
         self.root.title("自动化答题助手")
-        self.root.geometry("700x500")
+        self.root.geometry("700x550")
         self.random_pause_var = tk.BooleanVar(value=self.core.typing_random_pause)
         self.create_widgets()
         self.register_hotkey()
-        self.root.protocol("WM_DELETE_WINDOW", self.hide_window)  # 关闭按钮隐藏到托盘
+        self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
         self.setup_tray()
 
     def register_hotkey(self):
@@ -65,6 +65,13 @@ class AnswerGUI:
         frame_trigger.pack(fill="x", padx=10, pady=5)
         ttk.Button(frame_trigger, text="从剪贴板匹配并输出 (F8)", command=self.trigger_output).pack(side="left", padx=5)
 
+        # AI状态
+        frame_ai = ttk.LabelFrame(self.root, text="AI状态", padding=5)
+        frame_ai.pack(fill="x", padx=10, pady=5)
+        self.ai_status_label = ttk.Label(frame_ai, text="AI状态: 未初始化")
+        self.ai_status_label.pack(side="left", padx=5)
+        ttk.Button(frame_ai, text="测试连接", command=self.test_ai).pack(side="left", padx=5)
+
         # ========== 打字设置区域 ==========
         frame_typing = ttk.LabelFrame(self.root, text="打字设置", padding=5)
         frame_typing.pack(fill="x", padx=10, pady=5)
@@ -82,12 +89,12 @@ class AnswerGUI:
         ttk.Checkbutton(frame_typing, text="随机卡顿", variable=self.random_pause_var,
                 command=self.on_random_pause_change).pack(side="left", padx=10)
         
-
         # 状态栏
         self.status_var = tk.StringVar(value="就绪")
         status_bar = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(side="bottom", fill="x")
 
+        self.update_ai_status()
 
     def on_speed_change(self, value):
         """速度滑块改变时调用"""
@@ -144,11 +151,38 @@ class AnswerGUI:
         if self.core.output_answer_from_clipboard():
             self.status_var.set("已输出答案")
         else:
-            self.status_var.set("未匹配到题目或剪贴板为空")
+            self.status_var.set("未匹配到题目且AI不可用或剪贴板为空")
+
+    def test_ai(self):
+        def test():
+            self.status_var.set("正在测试AI连接...")
+            if not self.core.test_ai_connection():
+                self.root.after(0, lambda: self.update_ai_status())
+                self.root.after(0, lambda: messagebox.showwarning("警告", "AI服务未初始化，请检查配置"))
+                return
+            
+            try:
+                result = self.core.ai_service.generate_answer("test")
+                if result.startswith("错误"):
+                    self.root.after(0, lambda: self.update_ai_status())
+                    self.root.after(0, lambda: messagebox.showwarning("警告", f"AI服务连接失败：{result}"))
+                else:
+                    self.root.after(0, lambda: self.update_ai_status())
+                    self.root.after(0, lambda: messagebox.showinfo("成功", "AI服务连接正常！"))
+            except Exception as e:
+                self.root.after(0, lambda: self.update_ai_status())
+                self.root.after(0, lambda: messagebox.showwarning("警告", f"AI服务连接失败：{str(e)}"))
+        threading.Thread(target=test, daemon=True).start()
+
+    def update_ai_status(self):
+        status = self.core.get_ai_status()
+        status_text = f"AI状态: {status.get('status', '未知')}"
+        if status.get('provider'):
+            status_text += f" ({status['provider']})"
+        self.ai_status_label.config(text=status_text)
 
     # ========== 托盘图标相关 ==========
     def setup_tray(self):
-        # 创建图标
         image = Image.new('RGB', (64, 64), color='blue')
         draw = ImageDraw.Draw(image)
         draw.rectangle((16, 16, 48, 48), fill='white')
@@ -166,7 +200,6 @@ class AnswerGUI:
         self.root.withdraw()
 
     def quit_app(self):
-        # 清理资源
         self.core.input_handler.unregister_all_global_hotkeys()
         config.save()
         if self.tray_icon:
@@ -175,6 +208,5 @@ class AnswerGUI:
         self.root.destroy()
 
     def run(self):
-        # 启动托盘图标线程
         threading.Thread(target=self.tray_icon.run, daemon=True).start()
         self.root.mainloop()

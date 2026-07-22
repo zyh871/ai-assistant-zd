@@ -1,11 +1,11 @@
 {
     "ai": {
-        "provider": "ollama",
-        "ollama": {
-            "base_url": "http://localhost:11434",
-            "model": "qwen3:4b",
-            "temperature": 0.1
-        }
+        "enabled": true,
+        "api_key": "ms-e18298f2-3f08-4311-89e7-de0bdd0e37d0",
+        "model": "Qwen/Qwen3.5-35B-A3B",
+        "timeout": 30,
+        "max_retries": 3,
+        "retry_delay": 2
     },
     "input": {
         "hotkey": "f8"

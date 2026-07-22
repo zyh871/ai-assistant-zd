@@ -7,8 +7,11 @@ import os
 class Config:
     """全局配置管理"""
 
-    def __init__(self, config_file="config.json"):
-        self.config_file = config_file
+    def __init__(self, config_file=None):
+        if config_file is None:
+            self.config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+        else:
+            self.config_file = config_file
         self.config = self.load_default_config()
         self.load()
 
@@ -16,12 +19,9 @@ class Config:
         """加载默认配置"""
         return {
             "ai": {
-                "provider": "ollama",
-                "ollama": {
-                    "base_url": "http://localhost:11434",
-                    "model": "qwen3:4b",
-                    "temperature": 0.1
-                }
+                "enabled": False,
+                "api_key": "",
+                "model": "Qwen/Qwen3.5-35B-A3B"
             },
             "input": {
                 "hotkey": "f8"
