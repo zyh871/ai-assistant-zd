@@ -18,6 +18,16 @@ class Config:
     def load_default_config(self):
         """加载默认配置"""
         return {
+            "active_provider": "ollama",
+            "ollama": {
+                "enabled": False,
+                "host": "127.0.0.1",
+                "port": 11434,
+                "timeout": 60,
+                "model_directory": "D:\\xdjq\\ollama_models",
+                "active_model": "",
+                "default_model": ""
+            },
             "ai": {
                 "enabled": False,
                 "api_key": "",

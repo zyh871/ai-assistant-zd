@@ -1,4 +1,14 @@
 {
+    "active_provider": "ollama",
+    "ollama": {
+        "enabled": true,
+        "host": "127.0.0.1",
+        "port": 11434,
+        "timeout": 60,
+        "model_directory": "D:\\xdjq\\ollama_models",
+        "active_model": "qwen3:4b",
+        "default_model": ""
+    },
     "ai": {
         "enabled": true,
         "api_key": "ms-e18298f2-3f08-4311-89e7-de0bdd0e37d0",

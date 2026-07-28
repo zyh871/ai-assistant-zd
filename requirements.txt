@@ -15,3 +15,8 @@ pywin32>=305 ; platform_system == "Windows"
 
 
 pypdf>=3.0.0
+
+# Ollama API Server 依赖
+fastapi>=0.100.0
+uvicorn>=0.22.0
+pydantic>=2.0.0
