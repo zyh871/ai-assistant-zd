@@ -5,6 +5,8 @@
 
 ## 功能特性
 
+- **双AI提供者支持**：支持 Ollama 本地模型（离线运行）和 ModelScope 云端 API（在线运行）
+- **智能提供者切换**：可在界面中一键切换本地/云端模型，配置持久化保存
 - **多格式题库支持**：支持加载 .docx、.pdf、.txt、.md、.json 格式的题库文件
 - **智能题目匹配**：从剪贴板获取题目文本，模糊匹配题库中的题目
 - **自动答案输出**：匹配成功后自动输出答案，无需手动复制粘贴
@@ -14,6 +16,57 @@
 - **AI 智能回退**：未匹配到题目时，可调用本地 Ollama 大模型或云端 ModelScope API 生成答案
 - **全局热键**：支持自定义全局快捷键（默认 F8）
 - **托盘运行模式**：最小化到系统托盘，后台静默运行
+- **本地模型自动检测**：启动时自动扫描指定目录下的 Ollama 模型文件
+- **模型动态加载**：支持加载/卸载/切换不同的本地模型
+- **离线运行**：使用 Ollama 本地模型时完全离线运行，无需网络连接
+
+## AI提供者说明
+
+### Ollama 本地模型（默认）
+
+- 完全离线运行，无网络依赖
+- 支持自定义模型目录
+- 自动检测本地模型文件
+- 动态加载/卸载/切换模型
+
+**配置要求：**
+1. 安装 Ollama（[https://ollama.com](https://ollama.com)）
+2. 启动 Ollama 服务：`ollama serve`
+3. 在 `config.json` 中设置模型目录：
+   ```json
+   "ollama": {
+       "enabled": true,
+       "host": "127.0.0.1",
+       "port": 11434,
+       "model_directory": "D:\\path\\to\\ollama_models",
+       "active_model": "qwen3:4b"
+   }
+   ```
+
+### ModelScope 云端 API
+
+- 需要网络连接
+- 使用 ModelScope 平台 API
+- 高准确率，支持复杂问题
+
+**配置要求：**
+1. 注册 ModelScope 账号
+2. 获取 API Key
+3. 在 `config.json` 中配置：
+   ```json
+   "ai": {
+       "enabled": true,
+       "api_key": "your_api_key",
+       "model": "Qwen/Qwen3.5-35B-A3B"
+   }
+   ```
+
+### 提供者切换
+
+在程序界面的"AI 模型提供者"面板中：
+- 选择"本地模型 (Ollama)"或"云端API (ModelScope)"
+- 点击"切换提供者"按钮
+- 切换状态会自动保存，下次启动时恢复
 
 ## 环境要求
 
@@ -53,9 +106,11 @@ pip install -r requirements.txt
 
 ## 使用方法
 
-### 1. 准备题库
+### 1. 安装依赖
 
-创建或获取题库文件（JSON 格式），确保文件包含 `question` 和 `answer` 字段。
+```bash
+pip install -r requirements.txt
+```
 
 ### 2. 运行程序
 
@@ -63,16 +118,66 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### 3. 加载题库
+### 3. 配置 AI 提供者
+
+启动后在"AI 模型提供者"面板中：
+- 选择本地模型或云端 API
+- 点击"切换提供者"
+- 如使用 Ollama，在"Ollama 本地模型"面板中加载模型
+
+### 4. 加载题库
 
 点击界面上的"加载题库"按钮，选择题库文件。
 
-### 4. 开始答题
+### 5. 开始答题
 
 - 在目标应用（如答题网页、文档编辑器等）中看到题目
 - 将题目复制到剪贴板（Ctrl+C）
 - 按下快捷键 F8，系统将自动匹配题目并输出答案
 - 代码类答案会自动换行格式化
+
+## RESTful API 服务
+
+程序提供 HTTP API 接口，支持远程调用：
+
+### 启动服务
+
+```bash
+python ollama_server.py
+```
+
+服务默认运行在 `http://localhost:8000`，访问 `http://localhost:8000/docs` 查看完整 API 文档。
+
+### API 端点
+
+| 方法 | 路径 | 功能 |
+|------|------|------|
+| GET | `/api/ollama/status` | 查询服务状态 |
+| GET | `/api/ollama/models` | 查询本地模型列表 |
+| POST | `/api/ollama/models/load` | 加载指定模型 |
+| POST | `/api/ollama/models/unload` | 卸载指定模型 |
+| POST | `/api/ollama/models/switch` | 切换模型 |
+| POST | `/api/ollama/generate` | 文本生成推理 |
+| POST | `/api/ollama/chat` | 多轮对话推理 |
+
+### 使用示例
+
+```
+import requests
+
+# 加载模型
+response = requests.post("http://localhost:8000/api/ollama/models/load", json={
+    "model": "qwen3:4b"
+})
+
+# 生成回答
+response = requests.post("http://localhost:8000/api/ollama/generate", json={
+    "prompt": "你好",
+    "model": "qwen3:4b",
+    "stream": False
+})
+answer = response.json()["data"]["response"]
+```
 
 ## 配置说明
 
@@ -80,8 +185,29 @@ python main.py
 
 ```json
 {
+    "active_provider": "ollama",
+    "ollama": {
+        "enabled": true,
+        "host": "127.0.0.1",
+        "port": 11434,
+        "timeout": 60,
+        "model_directory": "",
+        "active_model": "",
+        "default_model": ""
+    },
+    "ai": {
+        "enabled": true,
+        "api_key": "",
+        "model": "Qwen/Qwen3.5-35B-A3B",
+        "timeout": 30,
+        "max_retries": 3,
+        "retry_delay": 2
+    },
     "input": {
         "hotkey": "f8"
+    },
+    "knowledge_base": {
+        "fallback_to_ai": true
     },
     "typing": {
         "speed": 0.05,
@@ -94,9 +220,19 @@ python main.py
 
 | 配置项 | 说明 | 默认值 |
 |--------|------|--------|
+| `active_provider` | 当前AI提供者（"ollama"或"modelscope"） | "ollama" |
+| `ollama.enabled` | 启用 Ollama 本地模型 | true |
+| `ollama.host` | Ollama 服务地址 | "127.0.0.1" |
+| `ollama.port` | Ollama 服务端口 | 11434 |
+| `ollama.model_directory` | 本地模型存储目录 | "" |
+| `ollama.active_model` | 当前活动模型名 | "" |
+| `ai.enabled` | 启用 ModelScope API | true |
+| `ai.api_key` | ModelScope API 密钥 | "" |
+| `ai.model` | ModelScope 模型名称 | "Qwen/Qwen3.5-35B-A3B" |
 | `input.hotkey` | 全局快捷键 | "f8" |
 | `typing.speed` | 打字速度（秒/字） | 0.05 |
 | `typing.random_pause` | 是否启用随机卡顿 | false |
+| `knowledge_base.fallback_to_ai` | 题库未匹配时使用AI回答 | true |
 
 ## 题库格式
 
@@ -144,10 +280,13 @@ python main.py
 
 ## 注意事项
 
-- 确保目标应用获得焦点后再按快捷键
+- **本地模型使用**：确保 Ollama 服务已启动（`ollama serve`），且模型已加载
+- **无网络环境**：使用 Ollama 本地模型可完全离线运行
+- **确保目标应用获得焦点后再按快捷键**
 - 题库文件建议使用 UTF-8 编码，避免中文乱码
 - 代码答案请使用单行格式（分号分隔），程序会自动格式化输出
 - 程序需要管理员权限才能注册全局热键
+- Windows 防火墙可能阻止 Ollama 连接，请放行
 
 ## 快速开始
 
@@ -161,15 +300,19 @@ python main.py
 ```
 ai-assistant-zd/
 ├── main.py              # 程序入口
-├── config.py            # 配置管理类
-├── config.json          # 配置文件
 ├── core.py              # 核心答题逻辑
-├── document_parser.py   # 多格式文档解析器
 ├── gui.py               # 图形界面
-├── input_handler.py     # 全局热键管理
-├── unicode_input.py     # Unicode 输入模拟
+├── ollama_api.py        # Ollama API 客户端
+├── ollama_server.py     # Ollama RESTful API 服务
+├── ai_service.py        # ModelScope AI 服务
+├── unicode_input.py     # 键盘输入模拟
+├── input_handler.py     # 全局热键处理
+├── document_parser.py   # 题库文件解析
+├── config.py            # 配置管理
+├── config.json          # 配置文件
 ├── utils.py             # 工具函数
-└── requirements.txt     # Python 依赖
+├── OLLAMA_API.md        # Ollama API 文档
+└── requirements.txt     # 依赖列表
 ```
 
 ## 常见问题
@@ -188,6 +331,8 @@ A: 确保 Ollama 服务已启动，base_url 配置正确。
 - Python 3.x
 - Tkinter（GUI）
 - FastAPI + Uvicorn（API 服务）
+- Pydantic（数据验证）
+- Requests（HTTP 客户端）
 - Pyperclip（剪贴板）
 - PyAutoGUI（自动化）
 - Pystray（系统托盘）
