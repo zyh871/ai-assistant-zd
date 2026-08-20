@@ -4,6 +4,7 @@
 import os
 import re
 import json
+import tempfile
 from abc import ABC, abstractmethod
 from typing import List, Tuple, Dict, Optional
 from docx import Document
@@ -233,16 +234,16 @@ class PdfParser(DocumentParser):
             for page in reader.pages:
                 text += page.extract_text() + "\n"
 
-            # 使用文本解析器处理提取的文本
-            import tempfile
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as tmp:
-                tmp.write(text)
-                tmp_path = tmp.name
-
-            parser = TextParser()
-            questions, answers = parser.parse(tmp_path)
-            os.unlink(tmp_path)
-            return questions, answers
+            fd, tmp_path = tempfile.mkstemp(suffix='.txt', encoding='utf-8')
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as tmp:
+                    tmp.write(text)
+                parser = TextParser()
+                questions, answers = parser.parse(tmp_path)
+                return questions, answers
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
 
         except Exception as e:
             print(f"PDF解析错误: {e}")
@@ -262,15 +263,16 @@ class PdfParser(DocumentParser):
                 text += page.get_text() + "\n"
             doc.close()
 
-            import tempfile
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as tmp:
-                tmp.write(text)
-                tmp_path = tmp.name
-
-            parser = TextParser()
-            questions, answers = parser.parse(tmp_path)
-            os.unlink(tmp_path)
-            return questions, answers
+            fd, tmp_path = tempfile.mkstemp(suffix='.txt', encoding='utf-8')
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as tmp:
+                    tmp.write(text)
+                parser = TextParser()
+                questions, answers = parser.parse(tmp_path)
+                return questions, answers
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
 
         except Exception as e:
             print(f"PyMuPDF解析错误: {e}")

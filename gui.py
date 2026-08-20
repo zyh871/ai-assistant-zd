@@ -229,22 +229,17 @@ class AnswerGUI:
         if not selected:
             messagebox.showwarning("警告", "请先选择一个模型")
             return
-        model_dir = self.model_dir_var.get()
         self.status_var.set(f"正在加载模型 {selected}...")
 
         def load():
-            try:
-                from ollama_api import OllamaClient
-                client = OllamaClient(model_directory=model_dir)
-                result = client.load_model(selected)
-                config.set("ollama.active_model", selected)
-                config.save()
+            ok, msg = self.core.load_ollama_model(selected)
+            if ok:
                 self.root.after(0, lambda: self.status_var.set(f"模型 {selected} 加载成功"))
-                self.root.after(0, self._on_model_selected, None)
-                self.root.after(0, self._update_active_model_display)
-            except Exception as e:
-                self.root.after(0, lambda: self.status_var.set(f"加载失败: {e}"))
-                self.root.after(0, lambda: messagebox.showerror("加载失败", str(e)))
+            else:
+                self.root.after(0, lambda: self.status_var.set(f"加载失败: {msg}"))
+                self.root.after(0, lambda: messagebox.showerror("加载失败", msg))
+            self.root.after(0, lambda: self._on_model_selected(None))
+            self.root.after(0, self._update_active_model_display)
 
         threading.Thread(target=load, daemon=True).start()
 
@@ -253,23 +248,17 @@ class AnswerGUI:
         if not selected:
             messagebox.showwarning("警告", "请先选择一个模型")
             return
-        model_dir = self.model_dir_var.get()
         self.status_var.set(f"正在卸载模型 {selected}...")
 
         def unload():
-            try:
-                from ollama_api import OllamaClient
-                client = OllamaClient(model_directory=model_dir)
-                client.unload_model(selected)
-                if config.get("ollama.active_model") == selected:
-                    config.set("ollama.active_model", "")
-                    config.save()
+            ok, msg = self.core.unload_ollama_model(selected)
+            if ok:
                 self.root.after(0, lambda: self.status_var.set(f"模型 {selected} 卸载成功"))
-                self.root.after(0, self._on_model_selected, None)
-                self.root.after(0, self._update_active_model_display)
-            except Exception as e:
-                self.root.after(0, lambda: self.status_var.set(f"卸载失败: {e}"))
-                self.root.after(0, lambda: messagebox.showerror("卸载失败", str(e)))
+            else:
+                self.root.after(0, lambda: self.status_var.set(f"卸载失败: {msg}"))
+                self.root.after(0, lambda: messagebox.showerror("卸载失败", msg))
+            self.root.after(0, lambda: self._on_model_selected(None))
+            self.root.after(0, self._update_active_model_display)
 
         threading.Thread(target=unload, daemon=True).start()
 
@@ -278,25 +267,17 @@ class AnswerGUI:
         if not selected:
             messagebox.showwarning("警告", "请先选择一个模型")
             return
-        model_dir = self.model_dir_var.get()
         self.status_var.set(f"正在切换到模型 {selected}...")
 
         def switch():
-            try:
-                from ollama_api import OllamaClient
-                client = OllamaClient(model_directory=model_dir)
-                current = config.get("ollama.active_model", "")
-                result = client.switch_model(selected, unload_previous=True)
-                config.set("ollama.active_model", selected)
-                config.save()
-                prev = result.get("previous_model", "无")
-                self.root.after(0, lambda: self.status_var.set(
-                    f"已从 {prev} 切换到 {selected}"))
-                self.root.after(0, self._on_model_selected, None)
-                self.root.after(0, self._update_active_model_display)
-            except Exception as e:
-                self.root.after(0, lambda: self.status_var.set(f"切换失败: {e}"))
-                self.root.after(0, lambda: messagebox.showerror("切换失败", str(e)))
+            ok, msg = self.core.switch_ollama_model(selected)
+            if ok:
+                self.root.after(0, lambda: self.status_var.set(msg))
+            else:
+                self.root.after(0, lambda: self.status_var.set(f"切换失败: {msg}"))
+                self.root.after(0, lambda: messagebox.showerror("切换失败", msg))
+            self.root.after(0, lambda: self._on_model_selected(None))
+            self.root.after(0, self._update_active_model_display)
 
         threading.Thread(target=switch, daemon=True).start()
 
@@ -381,7 +362,7 @@ class AnswerGUI:
 
     def test_ai(self):
         def test():
-            self.status_var.set("正在测试连接...")
+            self.root.after(0, lambda: self.status_var.set("正在测试连接..."))
             provider = self.core.get_active_provider()
             if provider == "ollama":
                 ok = self.core.test_ollama_connection()
@@ -396,12 +377,9 @@ class AnswerGUI:
                 if ok:
                     try:
                         result = self.core.ai_service.generate_answer("test")
-                        if result.startswith("错误"):
-                            self.root.after(0, lambda: messagebox.showwarning("警告", f"ModelScope 连接失败：{result}"))
-                        else:
-                            self.root.after(0, lambda: messagebox.showinfo("成功", "ModelScope API 连接正常"))
+                        self.root.after(0, lambda: messagebox.showinfo("成功", "ModelScope API 连接正常"))
                     except Exception as e:
-                        self.root.after(0, lambda: messagebox.showwarning("警告", f"ModelScope 连接失败：{str(e)}"))
+                        self.root.after(0, lambda: messagebox.showwarning("警告", f"ModelScope 连接失败：{e}"))
                 else:
                     self.root.after(0, lambda: messagebox.showwarning("警告", "ModelScope 服务未就绪，请检查 API Key"))
         threading.Thread(target=test, daemon=True).start()

@@ -1,12 +1,4 @@
 import difflib
-import pyperclip
-
-def get_clipboard_text():
-    """读取剪贴板文本"""
-    try:
-        return pyperclip.paste()
-    except:
-        return ""
 
 def match_question(text, question_list, cutoff=0.6):
     """

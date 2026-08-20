@@ -24,7 +24,7 @@
         "fallback_to_ai": true
     },
     "typing": {
-        "speed": 0.3049481865284974,
-        "random_pause": false
+        "speed": 0.4988888888888889,
+        "random_pause": true
     }
 }

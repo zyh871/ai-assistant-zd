@@ -256,6 +256,8 @@ class OllamaClient:
                 if stream:
                     return response
                 return response.json()
+            except requests.Timeout:
+                raise OllamaClientError(f"请求超时: 超过 {self.timeout} 秒未响应")
             except requests.ConnectionError as e:
                 last_error = OllamaClientError(
                     f"连接失败: 无法连接到 Ollama 服务 (尝试 {self._resolved_host}:{self.port})"
@@ -265,8 +267,6 @@ class OllamaClient:
                     time.sleep(0.5)
                     continue
                 raise last_error
-            except requests.Timeout:
-                raise OllamaClientError(f"请求超时: 超过 {self.timeout} 秒未响应")
             except requests.RequestException as e:
                 raise OllamaClientError(f"网络请求异常: {str(e)}")
             except OllamaClientError:

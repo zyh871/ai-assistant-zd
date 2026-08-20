@@ -30,7 +30,7 @@ class ModelScopeAI:
 
     def generate_answer(self, question, context=""):
         if not self.enabled or not self.client:
-            return "AI服务未启用"
+            raise RuntimeError("AI服务未启用")
 
         try:
             if context:
@@ -69,10 +69,12 @@ class ModelScopeAI:
                     if attempt < self.max_retries - 1:
                         time.sleep(self.retry_delay * (attempt + 1))
 
-            return f"错误: {str(last_error)}"
+            raise RuntimeError(f"ModelScope API 调用失败: {str(last_error)}")
 
+        except RuntimeError:
+            raise
         except Exception as e:
-            return f"错误: {str(e)}"
+            raise RuntimeError(f"ModelScope API 异常: {str(e)}") from e
 
     def is_ready(self):
         return self.enabled and self.client is not None

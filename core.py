@@ -1,13 +1,11 @@
 import threading
 import time
-import pyautogui
 import random
 from unicode_input import send_unicode_char
 import pyperclip
 from config import config
 from document_parser import DocumentParserManager
 from utils import match_question
-from unicode_input import type_unicode_string
 from ai_service import ModelScopeAI
 
 VALID_PROVIDERS = {"ollama", "modelscope"}
@@ -174,9 +172,9 @@ class AutoAnswerCore:
         if not self.ollama_client:
             self._ensure_ollama_client()
         if not self.ollama_client:
-            return "错误: Ollama 服务未初始化，请在设置中启用 Ollama 并选择本地模型"
+            raise RuntimeError("Ollama 服务未初始化，请在设置中启用 Ollama 并选择本地模型")
         if not self.ollama_client.get_active_model():
-            return "错误: 未加载本地模型，请在 Ollama 面板中选择并加载模型"
+            raise RuntimeError("未加载本地模型，请在 Ollama 面板中选择并加载模型")
         try:
             response = self.ollama_client.generate(
                 prompt=question,
@@ -187,62 +185,56 @@ class AutoAnswerCore:
         except Exception as e:
             error_msg = str(e)
             if "Connection error" in error_msg or "连接失败" in error_msg:
-                return "错误: 无法连接到 Ollama 服务。请确保 Ollama 服务已启动 (运行 ollama serve)，且模型已加载"
-            print(f"Ollama 推理失败: {e}")
-            return f"错误: {error_msg}"
+                raise RuntimeError("无法连接到 Ollama 服务。请确保 Ollama 服务已启动 (运行 ollama serve)，且模型已加载") from e
+            raise RuntimeError(f"Ollama 推理失败: {error_msg}") from e
 
     def _generate_via_modelscope(self, question):
         if not self.ai_service.is_ready():
-            return None
+            raise RuntimeError("ModelScope 服务未启用或未就绪")
         try:
             return self.ai_service.generate_answer(question)
         except Exception as e:
-            print(f"ModelScope 推理失败: {e}")
-            return None
+            raise RuntimeError(f"ModelScope 推理失败: {e}") from e
 
     def _generate_answer(self, question):
+        """尝试使用当前提供者生成答案，失败时自动回退到备用提供者"""
         provider = self._active_provider
         if provider == "ollama":
-            result = self._generate_via_ollama(question)
-            if result:
-                return result
-            if self.ai_service.is_ready():
-                return self._generate_via_modelscope(question)
-            return None
-        elif provider == "modelscope":
-            result = self._generate_via_modelscope(question)
-            if result:
-                return result
-            if self.ollama_client and self.ollama_client.get_active_model():
+            try:
                 return self._generate_via_ollama(question)
-            return None
-        return None
+            except RuntimeError as e:
+                print(f"[Ollama 失败，尝试回退] {e}")
+                if self.ai_service.is_ready():
+                    return self._generate_via_modelscope(question)
+                raise
+        elif provider == "modelscope":
+            try:
+                return self._generate_via_modelscope(question)
+            except RuntimeError as e:
+                print(f"[ModelScope 失败，尝试回退] {e}")
+                if self.ollama_client and self.ollama_client.get_active_model():
+                    return self._generate_via_ollama(question)
+                raise
+        raise RuntimeError(f"未知的提供者: {provider}")
 
     def output_ai_answer(self, question):
-        provider = self._active_provider
-        if provider == "ollama":
-            if not self.ollama_client:
-                self._ensure_ollama_client()
-            if not self.ollama_client or not self.ollama_client.get_active_model():
-                if self.ai_service.is_ready():
-                    provider = "modelscope"
-                else:
-                    return False
-
-        if provider == "modelscope" and not self.ai_service.is_ready():
-            if not self.ollama_client:
-                self._ensure_ollama_client()
-            if self.ollama_client and self.ollama_client.get_active_model():
-                provider = "ollama"
-            else:
-                return False
+        # 预先检查是否至少有一个提供者可用
+        ollama_ok = bool(self.ollama_client and self.ollama_client.get_active_model())
+        modelscope_ok = self.ai_service.is_ready()
+        if not ollama_ok and not modelscope_ok:
+            # 尝试动态初始化 Ollama
+            if self._ensure_ollama_client() and self.ollama_client.get_active_model():
+                ollama_ok = True
+        if not ollama_ok and not modelscope_ok:
+            return False
 
         def generate_and_type():
-            answer = self._generate_answer(question)
-            if answer and not answer.startswith("错误"):
-                self._type_answer(answer)
-            elif answer and answer.startswith("错误"):
-                print(f"[AI 输出错误] {answer}")
+            try:
+                answer = self._generate_answer(question)
+                if answer:
+                    self._type_answer(answer)
+            except RuntimeError as e:
+                print(f"[AI 输出错误] {e}")
 
         threading.Thread(target=generate_and_type, daemon=True).start()
         return True
@@ -254,11 +246,12 @@ class AutoAnswerCore:
             return False
 
         def generate_and_type():
-            answer = self._generate_via_ollama(question)
-            if answer and not answer.startswith("错误"):
-                self._type_answer(answer)
-            elif answer and answer.startswith("错误"):
-                print(f"[Ollama 输出错误] {answer}")
+            try:
+                answer = self._generate_via_ollama(question)
+                if answer:
+                    self._type_answer(answer)
+            except RuntimeError as e:
+                print(f"[Ollama 输出错误] {e}")
 
         threading.Thread(target=generate_and_type, daemon=True).start()
         return True
