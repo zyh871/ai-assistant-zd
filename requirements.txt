@@ -1,20 +1,21 @@
 # 核心依赖
 python-docx>=0.8.10
-pyautogui>=0.9.53
 pynput>=1.7.3
 pystray>=0.19.2
 Pillow>=9.0.0
 pyperclip>=1.8.2
 
-# 新增功能依赖
-requests>=2.28.0
+# 热键监听
 keyboard>=0.13.5
 
-
+# Windows API
 pywin32>=305 ; platform_system == "Windows"
 
+# ModelScope 云端 API（兼容 OpenAI SDK）
+openai>=1.0.0
 
-pypdf>=3.0.0
+# HTTP 客户端
+requests>=2.28.0
 
 # Ollama API Server 依赖
 fastapi>=0.100.0

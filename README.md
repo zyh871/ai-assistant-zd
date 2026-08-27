@@ -7,7 +7,7 @@
 
 - **双AI提供者支持**：支持 Ollama 本地模型（离线运行）和 ModelScope 云端 API（在线运行）
 - **智能提供者切换**：可在界面中一键切换本地/云端模型，配置持久化保存
-- **多格式题库支持**：支持加载 .docx、.pdf、.txt、.md、.json 格式的题库文件
+- **多格式题库支持**：支持加载 .docx、.txt、.md、.json 格式的题库文件
 - **智能题目匹配**：从剪贴板获取题目文本，模糊匹配题库中的题目
 - **自动答案输出**：匹配成功后自动输出答案，无需手动复制粘贴
 - **代码格式化输出**：代码答案自动格式化，在遇到 `:` 和 `;` 时自动换行，呈现清晰的代码结构
@@ -82,10 +82,11 @@ pip install -r requirements.txt
 
 依赖包包括：
 - `python-docx` - Word 文档解析
-- `pypdf` - PDF 文档解析
-- `pynput` - 全局热键监听
+- `keyboard` - 全局热键监听
 - `pyperclip` - 剪贴板操作
-- `pypiwin32` - Windows API 调用
+- `pywin32` - Windows API 调用
+- `openai` - ModelScope 云端 API（兼容 OpenAI SDK）
+- `fastapi`/`uvicorn`/`pydantic` - RESTful API 服务
 
 ## 题库文件格式
 
@@ -250,7 +251,7 @@ answer = response.json()["data"]["response"]
 ]
 ```
 
-### DOCX/PDF 格式
+### DOCX 格式
 程序会自动识别加粗文字作为题目，普通文字作为答案。
 
 ## 进阶用法
@@ -334,9 +335,10 @@ A: 确保 Ollama 服务已启动，base_url 配置正确。
 - Pydantic（数据验证）
 - Requests（HTTP 客户端）
 - Pyperclip（剪贴板）
-- PyAutoGUI（自动化）
 - Pystray（系统托盘）
-- python-docx、pypdf（文档解析）
+- python-docx（文档解析）
+- OpenAI SDK（ModelScope 云端 API）
+- ctypes SendInput（键盘输入模拟）
 
 ## 许可证
 

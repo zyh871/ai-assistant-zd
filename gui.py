@@ -320,9 +320,8 @@ class AnswerGUI:
 
     def load_bank(self):
         formats = [
-            ("题库文件", "*.docx *.pdf *.txt *.md *.json"),
+            ("题库文件", "*.docx *.txt *.md *.json"),
             ("Word文档", "*.docx"),
-            ("PDF文件", "*.pdf"),
             ("文本文件", "*.txt *.md"),
             ("JSON文件", "*.json"),
             ("所有文件", "*.*")
@@ -375,17 +374,13 @@ class AnswerGUI:
                 ok = self.core.test_ai_connection()
                 self.root.after(0, lambda: self._update_provider_display())
                 if ok:
-                    try:
-                        result = self.core.ai_service.generate_answer("test")
-                        self.root.after(0, lambda: messagebox.showinfo("成功", "ModelScope API 连接正常"))
-                    except Exception as e:
-                        self.root.after(0, lambda: messagebox.showwarning("警告", f"ModelScope 连接失败：{e}"))
+                    self.root.after(0, lambda: messagebox.showinfo("成功", "ModelScope API 连接正常"))
                 else:
                     self.root.after(0, lambda: messagebox.showwarning("警告", "ModelScope 服务未就绪，请检查 API Key"))
         threading.Thread(target=test, daemon=True).start()
 
     def _on_provider_selected(self):
-        pass
+        self._switch_provider()
 
     def _switch_provider(self):
         target = self.provider_var.get()

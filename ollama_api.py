@@ -7,7 +7,6 @@ import time
 import socket
 from typing import List, Dict, Optional, Iterator, Union, Callable
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("OllamaAPI")
 
 
@@ -62,12 +61,25 @@ class OllamaModelManager:
             logger.error(f"扫描模型目录失败: {e}")
 
     def _resolve_model_name(self, manifest_path: str, manifests_dir: str) -> Optional[str]:
-        """将 manifest 路径解析为模型名 (如 qwen3:4b)"""
+        """将 manifest 路径解析为模型名 (如 qwen3:4b 或 namespace/model:tag)
+
+        保留命名空间，但对 library 命名空间省略，以与 Ollama API 返回名一致。
+        """
         try:
-            model_dir_name = os.path.basename(os.path.dirname(manifest_path))
-            tag = os.path.basename(manifest_path)
-            if model_dir_name and tag:
-                return f"{model_dir_name}:{tag}"
+            rel = os.path.relpath(manifest_path, manifests_dir)
+            parts = rel.replace('\\', '/').split('/')
+            if len(parts) < 2:
+                return None
+            tag = parts[-1]
+            middle = parts[1:-1]  # 跳过 registry，取 namespace/model 部分
+            if not middle:
+                return None
+            if middle[0] == 'library':
+                middle = middle[1:]
+            if not middle:
+                return None
+            name = '/'.join(middle)
+            return f"{name}:{tag}"
         except Exception:
             pass
         return None

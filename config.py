@@ -3,6 +3,19 @@
 """
 import json
 import os
+import logging
+
+_APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+    handlers=[
+        logging.FileHandler(os.path.join(_APP_DIR, 'ai_assistant.log'), encoding='utf-8'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 class Config:
     """全局配置管理"""
@@ -24,7 +37,7 @@ class Config:
                 "host": "127.0.0.1",
                 "port": 11434,
                 "timeout": 60,
-                "model_directory": "D:\\xdjq\\ollama_models",
+                "model_directory": "",
                 "active_model": "",
                 "default_model": ""
             },
@@ -40,7 +53,7 @@ class Config:
                 "fallback_to_ai": True
             },
             "typing": {                      # 新增打字设置
-                "speed": 0.05,               # 基础延迟（秒/字）
+                "speed": 0.5,                # 基础延迟（秒/字）
                 "random_pause": False        # 是否启用随机卡顿
             }
         }
@@ -53,7 +66,7 @@ class Config:
                     loaded = json.load(f)
                     self._merge_config(loaded)
             except Exception as e:
-                print(f"加载配置失败: {e}")
+                logger.error(f"加载配置失败: {e}")
 
     def _merge_config(self, loaded):
         """合并配置"""
@@ -71,7 +84,7 @@ class Config:
                 json.dump(self.config, f, indent=4, ensure_ascii=False)
             return True
         except Exception as e:
-            print(f"保存配置失败: {e}")
+            logger.error(f"保存配置失败: {e}")
             return False
 
     def get(self, key, default=None):

@@ -46,7 +46,7 @@ main.py (entry point)
 
 **core.py**: Central coordinator. Manages question/answer data, typing settings, and orchestrates the answer output flow. Main method `output_answer_from_clipboard()` reads clipboard, fuzzy-matches against loaded questions, and spawns a typing thread.
 
-**document_parser.py**: Strategy pattern with `DocumentParser` abstract base class. Four parsers (DocxParser, PdfParser, TextParser, JsonParser) each implement different recognition strategies. DocxParser uses multiple heuristics: heading styles, bold text, and numbered patterns. DocumentParserManager selects appropriate parser by file extension.
+**document_parser.py**: Strategy pattern with `DocumentParser` abstract base class. Three parsers (DocxParser, TextParser, JsonParser) each implement different recognition strategies. DocxParser uses multiple heuristics: heading styles, bold text, and numbered patterns. DocumentParserManager selects appropriate parser by file extension.
 
 **input_handler.py**: Global hotkey registration using `keyboard` library. Supports multiple callbacks per hotkey.
 
@@ -64,8 +64,8 @@ main.py (entry point)
 ```json
 {
     "input": { "hotkey": "f8" },
-    "typing": { "speed": 0.05, "random_pause": false },
-    "ai": { ... }  // Legacy AI config, not currently used
+    "typing": { "speed": 0.5, "random_pause": false },
+    "ai": { ... }  // ModelScope 云端 API 配置（api_key/model/timeout/max_retries/retry_delay）
 }
 ```
 

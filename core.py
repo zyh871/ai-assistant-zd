@@ -1,6 +1,7 @@
 import threading
 import time
 import random
+import logging
 from unicode_input import send_unicode_char
 import pyperclip
 from config import config
@@ -8,9 +9,11 @@ from document_parser import DocumentParserManager
 from utils import match_question
 from ai_service import ModelScopeAI
 
+logger = logging.getLogger(__name__)
+
 VALID_PROVIDERS = {"ollama", "modelscope"}
 
-SYSTEM_PROMPT = "你是一个答题助手。回答问题时使用正常、正式的语言，不要口语化。答案控制在三句话左右，不要太长也不要太短。禁止使用任何格式符号。纯文字输出。"
+SYSTEM_PROMPT = "你是答题助手。用正式、书面、简洁的语言直接回答问题，答案控制在三句话以内。禁止使用任何格式符号（包括星号、井号、列表符、序号、括号、引号等），禁止换行，只输出纯文字答案。"
 
 
 class AutoAnswerCore:
@@ -75,7 +78,7 @@ class AutoAnswerCore:
                     except Exception:
                         pass
             except Exception as e:
-                print(f"Ollama 初始化失败: {e}")
+                logger.error(f"Ollama 初始化失败: {e}")
                 self.ollama_client = None
 
     def get_active_provider(self):
@@ -131,7 +134,7 @@ class AutoAnswerCore:
                     pass
             return True
         except Exception as e:
-            print(f"Ollama 动态初始化失败: {e}")
+            logger.error(f"Ollama 动态初始化失败: {e}")
             return False
 
     def load_document(self, file_path):
@@ -203,7 +206,7 @@ class AutoAnswerCore:
             try:
                 return self._generate_via_ollama(question)
             except RuntimeError as e:
-                print(f"[Ollama 失败，尝试回退] {e}")
+                logger.warning(f"[Ollama 失败，尝试回退] {e}")
                 if self.ai_service.is_ready():
                     return self._generate_via_modelscope(question)
                 raise
@@ -211,7 +214,7 @@ class AutoAnswerCore:
             try:
                 return self._generate_via_modelscope(question)
             except RuntimeError as e:
-                print(f"[ModelScope 失败，尝试回退] {e}")
+                logger.warning(f"[ModelScope 失败，尝试回退] {e}")
                 if self.ollama_client and self.ollama_client.get_active_model():
                     return self._generate_via_ollama(question)
                 raise
@@ -234,7 +237,7 @@ class AutoAnswerCore:
                 if answer:
                     self._type_answer(answer)
             except RuntimeError as e:
-                print(f"[AI 输出错误] {e}")
+                logger.error(f"[AI 输出错误] {e}")
 
         threading.Thread(target=generate_and_type, daemon=True).start()
         return True
@@ -251,7 +254,7 @@ class AutoAnswerCore:
                 if answer:
                     self._type_answer(answer)
             except RuntimeError as e:
-                print(f"[Ollama 输出错误] {e}")
+                logger.error(f"[Ollama 输出错误] {e}")
 
         threading.Thread(target=generate_and_type, daemon=True).start()
         return True

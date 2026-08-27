@@ -1,5 +1,10 @@
 from openai import OpenAI
 import time
+import logging
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = "你是答题助手。用正式、书面、简洁的语言直接回答问题，答案控制在三句话以内。禁止使用任何格式符号（包括星号、井号、列表符、序号、括号、引号等），禁止换行，只输出纯文字答案。"
 
 class ModelScopeAI:
     def __init__(self):
@@ -25,7 +30,7 @@ class ModelScopeAI:
             )
             self.enabled = True
         except Exception as e:
-            print(f"初始化失败: {e}")
+            logger.error(f"初始化失败: {e}")
             self.enabled = False
 
     def generate_answer(self, question, context=""):
@@ -51,7 +56,7 @@ class ModelScopeAI:
                         messages=[
                             {
                                 "role": "system",
-                                "content": "你是一个答题助手。回答问题时使用正常、正式的语言，不要口语化。答案控制在三句话左右，不要太长也不要太短。禁止使用任何格式符号，包括但不限于星号、井号、数字序号、列表符号、括号等。纯文字输出。"
+                                "content": SYSTEM_PROMPT
                             },
                             {
                                 "role": "user",

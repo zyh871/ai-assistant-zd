@@ -46,19 +46,28 @@ class INPUT(ctypes.Structure):
         ('union', _INPUTunion)
     ]
 
+def _send_unicode_scan(scan_code, down=True):
+    """发送单个 UTF-16 码元（按下或抬起）"""
+    flags = KEYEVENTF_UNICODE if down else (KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)
+    ki = KEYBDINPUT(0, scan_code, flags, 0, None)
+    union = _INPUTunion()
+    union.ki = ki
+    inp = INPUT(INPUT_KEYBOARD, union)
+    ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(INPUT))
+
 def _send_key_event_unicode(char):
-    ki_down = KEYBDINPUT(0, ord(char), KEYEVENTF_UNICODE, 0, None)
-    union_down = _INPUTunion()
-    union_down.ki = ki_down
-    input_down = INPUT(INPUT_KEYBOARD, union_down)
-
-    ki_up = KEYBDINPUT(0, ord(char), KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, None)
-    union_up = _INPUTunion()
-    union_up.ki = ki_up
-    input_up = INPUT(INPUT_KEYBOARD, union_up)
-
-    ctypes.windll.user32.SendInput(1, ctypes.byref(input_down), ctypes.sizeof(INPUT))
-    ctypes.windll.user32.SendInput(1, ctypes.byref(input_up), ctypes.sizeof(INPUT))
+    """发送 Unicode 字符，自动处理 BMP 之外的代理对"""
+    code = ord(char)
+    if code > 0xFFFF:
+        # 非 BMP 字符（如 emoji）需用 UTF-16 代理对，Windows 自动组合
+        hi = 0xD800 | ((code - 0x10000) >> 10)
+        lo = 0xDC00 | ((code - 0x10000) & 0x3FF)
+        for scan in (hi, lo):
+            _send_unicode_scan(scan, down=True)
+            _send_unicode_scan(scan, down=False)
+    else:
+        _send_unicode_scan(code, down=True)
+        _send_unicode_scan(code, down=False)
 
 def _send_enter_key():
     """使用虚拟键码发送 Enter 键，更可靠"""
@@ -82,7 +91,7 @@ def send_unicode_char(char, auto_enter=False):
     else:
         _send_key_event_unicode(char)
 
-        if auto_enter and char in (':', ';', '。'):
+        if auto_enter and char in (':', ';'):
             _send_enter_key()
 
 def type_unicode_string(text, interval=5.0, auto_enter=False):

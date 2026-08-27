@@ -4,10 +4,12 @@
 import os
 import re
 import json
-import tempfile
+import logging
 from abc import ABC, abstractmethod
 from typing import List, Tuple, Dict, Optional
 from docx import Document
+
+logger = logging.getLogger(__name__)
 
 class DocumentParser(ABC):
     """文档解析器抽象基类"""
@@ -211,74 +213,6 @@ class TextParser(DocumentParser):
         return questions, answers
 
 
-class PdfParser(DocumentParser):
-    """PDF文档解析器"""
-
-    def __init__(self):
-        self.supported_extensions = ['.pdf']
-
-    def is_supported(self, file_path: str) -> bool:
-        ext = os.path.splitext(file_path)[1].lower()
-        return ext in self.supported_extensions
-
-    def parse(self, file_path: str) -> Tuple[List[str], Dict[str, str]]:
-        """解析PDF文件"""
-        try:
-            import pypdf
-        except ImportError:
-            return self._parse_with_fallback(file_path)
-
-        try:
-            reader = pypdf.PdfReader(file_path)
-            text = ""
-            for page in reader.pages:
-                text += page.extract_text() + "\n"
-
-            fd, tmp_path = tempfile.mkstemp(suffix='.txt', encoding='utf-8')
-            try:
-                with os.fdopen(fd, 'w', encoding='utf-8') as tmp:
-                    tmp.write(text)
-                parser = TextParser()
-                questions, answers = parser.parse(tmp_path)
-                return questions, answers
-            finally:
-                if os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
-
-        except Exception as e:
-            print(f"PDF解析错误: {e}")
-            return self._parse_with_fallback(file_path)
-
-    def _parse_with_fallback(self, file_path: str) -> Tuple[List[str], Dict[str, str]]:
-        """使用备用方法解析PDF"""
-        try:
-            import fitz  # PyMuPDF
-        except ImportError:
-            return [], {}
-
-        try:
-            doc = fitz.open(file_path)
-            text = ""
-            for page in doc:
-                text += page.get_text() + "\n"
-            doc.close()
-
-            fd, tmp_path = tempfile.mkstemp(suffix='.txt', encoding='utf-8')
-            try:
-                with os.fdopen(fd, 'w', encoding='utf-8') as tmp:
-                    tmp.write(text)
-                parser = TextParser()
-                questions, answers = parser.parse(tmp_path)
-                return questions, answers
-            finally:
-                if os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
-
-        except Exception as e:
-            print(f"PyMuPDF解析错误: {e}")
-            return [], {}
-
-
 class JsonParser(DocumentParser):
     """JSON格式解析器"""
 
@@ -313,7 +247,7 @@ class JsonParser(DocumentParser):
                         questions.append(q_clean)
                         answers[q_clean] = str(a)
         except Exception as e:
-            print(f"JSON解析错误: {e}")
+            logger.error(f"JSON解析错误: {e}")
 
         return questions, answers
 
@@ -324,7 +258,6 @@ class DocumentParserManager:
     def __init__(self):
         self.parsers = [
             DocxParser(),
-            PdfParser(),
             TextParser(),
             JsonParser()
         ]

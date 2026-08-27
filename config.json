@@ -11,7 +11,7 @@
     },
     "ai": {
         "enabled": true,
-        "api_key": "ms-e18298f2-3f08-4311-89e7-de0bdd0e37d0",
+        "api_key": "",
         "model": "Qwen/Qwen3.5-35B-A3B",
         "timeout": 30,
         "max_retries": 3,
@@ -24,7 +24,7 @@
         "fallback_to_ai": true
     },
     "typing": {
-        "speed": 0.4988888888888889,
+        "speed": 0.5,
         "random_pause": true
     }
 }

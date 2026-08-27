@@ -3,8 +3,11 @@
 """
 import threading
 import time
+import logging
 from abc import ABC, abstractmethod
 from typing import Callable, Optional
+
+logger = logging.getLogger(__name__)
 
 try:
     import keyboard
@@ -23,7 +26,7 @@ class GlobalHotkeyManager:
     def register(self, hotkey_str, callback):
         """注册一个全局热键，支持多个回调"""
         if not HAS_KEYBOARD:
-            print("keyboard库未安装，无法使用热键功能")
+            logger.error("keyboard库未安装，无法使用热键功能")
             return False
 
         try:
@@ -32,10 +35,10 @@ class GlobalHotkeyManager:
                 keyboard.add_hotkey(hotkey_str, lambda: self._trigger(hotkey_str))
                 self.hotkeys[hotkey_str] = []
             self.hotkeys[hotkey_str].append(callback)
-            print(f"热键已注册: {hotkey_str}")
+            logger.info(f"热键已注册: {hotkey_str}")
             return True
         except Exception as e:
-            print(f"注册热键失败 {hotkey_str}: {e}")
+            logger.error(f"注册热键失败 {hotkey_str}: {e}")
             return False
 
     def _trigger(self, hotkey_str):
@@ -44,7 +47,7 @@ class GlobalHotkeyManager:
             try:
                 cb()
             except Exception as e:
-                print(f"热键回调执行错误: {e}")
+                logger.error(f"热键回调执行错误: {e}")
 
     def unregister(self, hotkey_str, callback=None):
         """移除热键，可指定回调；若不指定则移除所有"""
