@@ -6,14 +6,12 @@ from unicode_input import send_unicode_char
 import pyperclip
 from config import config
 from document_parser import DocumentParserManager
-from utils import match_question
-from ai_service import ModelScopeAI
+from utils import QuestionMatcher
+from ai_service import ModelScopeAI, SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
 VALID_PROVIDERS = {"ollama", "modelscope"}
-
-SYSTEM_PROMPT = "你是答题助手。用正式、书面、简洁的语言直接回答问题，答案控制在三句话以内。禁止使用任何格式符号（包括星号、井号、列表符、序号、括号、引号等），禁止换行，只输出纯文字答案。"
 
 
 class AutoAnswerCore:
@@ -21,6 +19,8 @@ class AutoAnswerCore:
         self.questions = []
         self.answers = {}
         self.current_question = None
+        self.matcher = QuestionMatcher([])
+        self.error_callback = None
         self.typing_speed = 0.05
         self.typing_random_pause = False
         self.auto_enter_on_symbol = True
@@ -141,12 +141,30 @@ class AutoAnswerCore:
         questions, answers = self.parser_manager.parse(file_path)
         self.questions = questions
         self.answers = answers
-        if self.questions:
-            self.current_question = self.questions[0]
+        self.matcher = QuestionMatcher(questions)
+        self.current_question = self.questions[0] if self.questions else None
+        missing = [q for q in self.questions if not str(self.answers.get(q, '')).strip()]
+        if missing:
+            logger.warning(f"题库中有 {len(missing)} 道题缺少答案，命中时会回退到 AI 生成")
+        logger.info(f"题库加载完成: {len(self.questions)} 道题")
         return len(questions)
 
     def get_supported_formats(self):
         return self.parser_manager.get_supported_formats()
+
+    def set_error_callback(self, callback):
+        """注册错误回调，用于把后台线程里的失败反馈给界面层"""
+        self.error_callback = callback
+
+    def _report_error(self, message):
+        logger.error(f"[答题助手] {message}")
+        callback = self.error_callback
+        if callback is None:
+            return
+        try:
+            callback(message)
+        except Exception:
+            logger.exception("错误回调执行失败")
 
     def set_current_question(self, question):
         if question in self.answers:
@@ -155,6 +173,9 @@ class AutoAnswerCore:
         return False
 
     def _type_answer(self, answer):
+        if not isinstance(answer, str) or not answer:
+            logger.warning(f"待输出内容为空或非字符串，已跳过输出: {answer!r}")
+            return
         for ch in answer:
             delay = self.typing_speed
             if self.typing_random_pause:
@@ -164,12 +185,26 @@ class AutoAnswerCore:
             time.sleep(delay)
             send_unicode_char(ch, auto_enter=self.auto_enter_on_symbol)
 
-    def output_answer(self):
-        if self.current_question and self.current_question in self.answers:
-            answer = self.answers[self.current_question]
-            threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
-            return True
-        return False
+    def output_answer(self, question=None):
+        """输出题库答案。question 为空时沿用 current_question。
+
+        只有真正取到非空答案并启动输出线程才返回 True。
+        旧实现在取不到答案时会退回 current_question，导致把上一题的答案打出去。
+        """
+        target = self.current_question if question is None else question
+        if not target:
+            logger.warning("未指定题目，跳过题库输出")
+            return False
+        if target not in self.answers:
+            logger.warning(f"题库中不存在该题目的答案，跳过题库输出: {target!r}")
+            return False
+        answer = self.answers[target]
+        if not isinstance(answer, str) or not answer.strip():
+            logger.warning(f"题目答案为空，跳过题库输出: {target!r}")
+            return False
+        self.current_question = target
+        threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
+        return True
 
     def _generate_via_ollama(self, question):
         if not self.ollama_client:
@@ -226,55 +261,56 @@ class AutoAnswerCore:
         modelscope_ok = self.ai_service.is_ready()
         if not ollama_ok and not modelscope_ok:
             # 尝试动态初始化 Ollama
-            if self._ensure_ollama_client() and self.ollama_client.get_active_model():
+            if self._ensure_ollama_client() and self.ollama_client \
+                    and self.ollama_client.get_active_model():
                 ollama_ok = True
         if not ollama_ok and not modelscope_ok:
+            self._report_error(
+                "未匹配到题目，且没有可用的 AI 提供者（Ollama 未加载模型 / ModelScope 未就绪）"
+            )
             return False
 
         def generate_and_type():
             try:
                 answer = self._generate_answer(question)
-                if answer:
-                    self._type_answer(answer)
-            except RuntimeError as e:
-                logger.error(f"[AI 输出错误] {e}")
-
-        threading.Thread(target=generate_and_type, daemon=True).start()
-        return True
-
-    def output_ollama_answer(self, question):
-        if not self.ollama_client:
-            self._ensure_ollama_client()
-        if not self.ollama_client or not self.ollama_client.get_active_model():
-            return False
-
-        def generate_and_type():
-            try:
-                answer = self._generate_via_ollama(question)
-                if answer:
-                    self._type_answer(answer)
-            except RuntimeError as e:
-                logger.error(f"[Ollama 输出错误] {e}")
+            except Exception as e:
+                self._report_error(f"AI 生成答案失败: {e}")
+                return
+            if not answer or not str(answer).strip():
+                self._report_error("AI 返回了空答案")
+                return
+            self._type_answer(str(answer))
 
         threading.Thread(target=generate_and_type, daemon=True).start()
         return True
 
     def output_answer_from_clipboard(self):
-        clipboard_text = pyperclip.paste().strip()
-        if not clipboard_text:
+        """答题分发主入口：先匹配题库，命中则输出题库答案，否则按开关回退到 AI。"""
+        try:
+            clipboard_text = pyperclip.paste().strip()
+        except Exception as e:
+            self._report_error(f"读取剪贴板失败: {e}")
             return False
 
-        best, ratio = match_question(clipboard_text, self.questions)
+        if not clipboard_text:
+            logger.info("剪贴板为空，跳过本次触发")
+            return False
+
+        best, score = self.matcher.match(clipboard_text)
         if best:
-            self.set_current_question(best)
-            self.output_answer()
-            return True
+            logger.info(f"[题库命中] 相似度={score:.3f} 题目={best!r}")
+            if self.output_answer(best):
+                return True
+            # 命中但答案缺失或为空，继续走 AI 兜底
+            logger.warning(f"[题库命中但无可用答案] 转入 AI 兜底: {best!r}")
+        else:
+            logger.info(f"[题库未命中] 剪贴板内容={clipboard_text[:60]!r}")
 
-        fallback_to_ai = config.get("knowledge_base.fallback_to_ai", False)
-        if fallback_to_ai:
-            return self.output_ai_answer(clipboard_text)
+        if not config.get("knowledge_base.fallback_to_ai", False):
+            logger.info("knowledge_base.fallback_to_ai 为 false，未命中即结束")
+            return False
 
-        return False
+        return self.output_ai_answer(clipboard_text)
 
     def get_ai_status(self):
         status = self.ai_service.get_status()

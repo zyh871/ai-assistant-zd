@@ -2,11 +2,14 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import threading
 import os
+import logging
 import pystray
 from PIL import Image, ImageDraw
 from core import AutoAnswerCore
 from config import config
 from input_handler import InputHandlerManager
+
+logger = logging.getLogger(__name__)
 
 
 class AnswerGUI:
@@ -18,6 +21,7 @@ class AnswerGUI:
         self.root.geometry("800x680")
         self.random_pause_var = tk.BooleanVar(value=self.core.typing_random_pause)
         self.create_widgets()
+        self.core.set_error_callback(self.on_core_error)
         self.register_hotkey()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
         self.setup_tray()
@@ -62,6 +66,11 @@ class AnswerGUI:
         frame_trigger = ttk.Frame(self.root)
         frame_trigger.pack(fill="x", padx=10, pady=5)
         ttk.Button(frame_trigger, text="从剪贴板匹配并输出 (F8)", command=self.trigger_output).pack(side="left", padx=5)
+
+        self.fallback_var = tk.BooleanVar(value=bool(config.get("knowledge_base.fallback_to_ai", True)))
+        ttk.Checkbutton(frame_trigger, text="题库未命中时用 AI 生成",
+                variable=self.fallback_var,
+                command=self.on_fallback_change).pack(side="left", padx=10)
 
         frame_ai = ttk.LabelFrame(self.root, text="AI 模型提供者", padding=5)
         frame_ai.pack(fill="x", padx=10, pady=5)
@@ -332,8 +341,13 @@ class AnswerGUI:
                 count = self.core.load_document(file_path)
                 self.file_label.config(text=os.path.basename(file_path))
                 self.update_question_list()
-                self.status_var.set(f"已加载题库：{count}道题")
+                if count:
+                    self.status_var.set(f"已加载题库：{count}道题")
+                else:
+                    self.status_var.set("题库中未解析出任何题目，请检查文件格式")
             except Exception as e:
+                logger.exception("题库加载失败")
+                self.status_var.set(f"题库加载失败：{e}")
                 messagebox.showerror("错误", f"加载失败：{e}")
 
     def update_question_list(self):
@@ -345,6 +359,8 @@ class AnswerGUI:
             self.tree.selection_set(self.tree.get_children()[0])
             self.core.set_current_question(self.core.questions[0])
             self.current_label.config(text=self.core.questions[0])
+        else:
+            self.current_label.config(text="无")
 
     def on_question_select(self, event):
         selected = self.tree.selection()
@@ -354,10 +370,25 @@ class AnswerGUI:
             self.current_label.config(text=question)
 
     def trigger_output(self):
-        if self.core.output_answer_from_clipboard():
-            self.status_var.set("已输出答案")
-        else:
-            self.status_var.set("未匹配到题目且AI不可用或剪贴板为空")
+        try:
+            if self.core.output_answer_from_clipboard():
+                self.current_label.config(text=self.core.current_question or "无")
+                self.status_var.set("已输出答案")
+            else:
+                self.status_var.set("未匹配到题目且AI不可用或剪贴板为空")
+        except Exception as e:
+            logger.exception("答题分发过程异常")
+            self.status_var.set(f"错误：{e}")
+
+    def on_core_error(self, message):
+        """接收 core 后台线程抛出的错误并显示到状态栏（可能在非主线程被调用）"""
+        self.root.after(0, lambda: self.status_var.set(f"错误：{message}"))
+
+    def on_fallback_change(self):
+        value = bool(self.fallback_var.get())
+        config.set("knowledge_base.fallback_to_ai", value)
+        config.save()
+        self.status_var.set(f"题库未命中时{'使用' if value else '不使用'} AI 生成答案")
 
     def test_ai(self):
         def test():

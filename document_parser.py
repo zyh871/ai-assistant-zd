@@ -192,22 +192,23 @@ class TextParser(DocumentParser):
             if not line.strip():
                 continue
 
-            is_question = False
-            for pattern in question_patterns:
-                if re.match(pattern, line):
-                    is_question = True
-                    break
+            is_question = any(re.match(pattern, line) for pattern in question_patterns)
 
             if is_question:
-                if current_question and answer_lines:
+                if current_question is not None:
                     answers[current_question] = '\n'.join(answer_lines)
-                    answer_lines = []
                 current_question = line.strip()
-                questions.append(current_question)
-            elif current_question:
+                if current_question not in answers:
+                    # 先登记空答案占位，保证 questions 的每一项都能在 answers 中查到。
+                    # 否则「无答案的题目」会进入 questions 却不在 answers 里，
+                    # 命中后取不到答案会退回上一题的内容。
+                    questions.append(current_question)
+                    answers[current_question] = ''
+                answer_lines = []
+            elif current_question is not None:
                 answer_lines.append(line.strip())
 
-        if current_question and answer_lines:
+        if current_question is not None:
             answers[current_question] = '\n'.join(answer_lines)
 
         return questions, answers
@@ -223,31 +224,61 @@ class JsonParser(DocumentParser):
         ext = os.path.splitext(file_path)[1].lower()
         return ext in self.supported_extensions
 
+    @staticmethod
+    def _add_entry(questions, answers, question, answer):
+        """登记一条题库记录，保证 questions 与 answers 键集一致、且值均为字符串"""
+        if not isinstance(question, str):
+            logger.warning(f"跳过非字符串题目: {question!r}")
+            return
+        q_clean = question.strip()
+        if not q_clean:
+            logger.warning("跳过空题目")
+            return
+        if isinstance(answer, (dict, list)):
+            logger.warning(f"题目「{q_clean}」的答案不是文本，已转为字符串保存")
+        if q_clean not in answers:
+            questions.append(q_clean)
+        answers[q_clean] = '' if answer is None else str(answer)
+
     def parse(self, file_path: str) -> Tuple[List[str], Dict[str, str]]:
-        """解析JSON文件"""
+        """解析JSON文件。格式或编码异常会抛出 ValueError，便于界面提示具体位置。"""
         questions = []
         answers = {}
 
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
+        except json.JSONDecodeError as e:
+            message = f"题库 JSON 格式错误：第 {e.lineno} 行第 {e.colno} 列 — {e.msg}"
+            logger.error(message)
+            raise ValueError(message) from e
+        except UnicodeDecodeError:
+            try:
+                with open(file_path, 'r', encoding='gbk') as f:
+                    data = json.load(f)
+            except Exception as e:
+                message = f"题库 JSON 编码识别失败，请将文件另存为 UTF-8 编码：{e}"
+                logger.error(message)
+                raise ValueError(message) from e
 
-            if isinstance(data, list):
-                for item in data:
-                    if isinstance(item, dict):
-                        q = item.get('question', item.get('问题', ''))
-                        a = item.get('answer', item.get('答案', ''))
-                        if q:
-                            questions.append(q)
-                            answers[q] = a
-            elif isinstance(data, dict):
-                for q, a in data.items():
-                    if isinstance(q, str) and q.strip():
-                        q_clean = q.strip()
-                        questions.append(q_clean)
-                        answers[q_clean] = str(a)
-        except Exception as e:
-            logger.error(f"JSON解析错误: {e}")
+        if isinstance(data, list):
+            for index, item in enumerate(data):
+                if not isinstance(item, dict):
+                    logger.warning(f"跳过第 {index + 1} 条非法记录（不是对象）: {item!r}")
+                    continue
+                question = item.get('question', item.get('问题', ''))
+                answer = item.get('answer', item.get('答案', ''))
+                self._add_entry(questions, answers, question, answer)
+        elif isinstance(data, dict):
+            for question, answer in data.items():
+                self._add_entry(questions, answers, question, answer)
+        else:
+            message = f"题库 JSON 顶层结构必须是数组或对象，当前为 {type(data).__name__}"
+            logger.error(message)
+            raise ValueError(message)
+
+        if not questions:
+            logger.warning(f"题库中没有解析出任何有效题目: {file_path}")
 
         return questions, answers
 
@@ -272,7 +303,9 @@ class DocumentParserManager:
         parser = self.get_parser(file_path)
         if parser:
             return parser.parse(file_path)
-        return [], {}
+        message = f"不支持的题库文件格式：{os.path.basename(file_path)}（支持 {self.get_supported_formats()}）"
+        logger.error(message)
+        raise ValueError(message)
 
     def get_supported_formats(self) -> str:
         formats = []
