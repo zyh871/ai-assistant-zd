@@ -208,6 +208,14 @@ answer = response.json()["data"]["response"]
 
 ## 配置说明
 
+首次使用先复制示例配置：
+
+```bash
+cp config.example.json config.json
+```
+
+`config.json` 含本地路径与 API Key，已被 `.gitignore` 排除，不会进入版本库；在界面里修改设置后程序会自动写回。
+
 编辑 `config.json` 文件：
 
 ```json
@@ -257,9 +265,13 @@ answer = response.json()["data"]["response"]
 | `ai.api_key` | ModelScope API 密钥 | "" |
 | `ai.model` | ModelScope 模型名称 | "Qwen/Qwen3.5-35B-A3B" |
 | `input.hotkey` | 全局快捷键 | "f8" |
-| `typing.speed` | 打字速度（秒/字） | 0.05 |
+| `typing.speed` | 打字速度（秒/字） | 0.5 |
 | `typing.random_pause` | 是否启用随机卡顿 | false |
 | `knowledge_base.fallback_to_ai` | 题库未匹配时使用AI回答 | true |
+| `retrieval.mode` | `semantic` 语义检索 / `fuzzy` 字面匹配 | "semantic" |
+| `retrieval.t_high` | 自动作答阈值（低于此值转候选确认） | 0.74 |
+| `retrieval.t_low` | 低于该值判未命中 | 0.6 |
+| `retrieval.hybrid` | 是否启用 BM25 混合（实测负收益，默认关） | false |
 
 ## 题库格式
 

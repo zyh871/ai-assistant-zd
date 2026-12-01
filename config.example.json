@@ -5,12 +5,12 @@
         "host": "127.0.0.1",
         "port": 11434,
         "timeout": 60,
-        "model_directory": "D:\\xdjq\\ollama_models",
-        "active_model": "qwen3:4b",
+        "model_directory": "",
+        "active_model": "",
         "default_model": ""
     },
     "ai": {
-        "enabled": true,
+        "enabled": false,
         "api_key": "",
         "model": "Qwen/Qwen3.5-35B-A3B",
         "timeout": 30,
@@ -24,7 +24,7 @@
         "fallback_to_ai": true
     },
     "typing": {
-        "speed": 0.604,
+        "speed": 0.5,
         "random_pause": false
     },
     "retrieval": {
