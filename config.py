@@ -53,8 +53,20 @@ class Config:
                 "fallback_to_ai": True
             },
             "typing": {                      # 新增打字设置
-                "speed": 0.5,                # 基础延迟（秒/字）
+                "speed": 0.6,                # 基础延迟（秒/字）
                 "random_pause": False        # 是否启用随机卡顿
+            },
+            "retrieval": {                   # 语义召回（第一步）
+                "mode": "semantic",          # semantic | fuzzy（fuzzy 为升级前行为）
+                "model_dir": "models/bge-small-zh-v1.5",
+                "max_len": 128,
+                "top_k": 5,
+                "t_high": 0.74,              # 自动作答阈值（已按 50 条用例校准）
+                "t_low": 0.60,               # 低于此值判未命中
+                "margin": 0.13,              # top1 与 top2 的最小分差
+                "hybrid": False,             # 是否启用 BM25 混合（本题库实测负收益，默认关）
+                "alpha": 0.65,               # 混合时向量分的权重
+                "cache_dir": ".cache/semantic"
             }
         }
 

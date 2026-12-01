@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import threading
+import time
+import ctypes
 import os
 import logging
 import pystray
@@ -22,6 +24,7 @@ class AnswerGUI:
         self.random_pause_var = tk.BooleanVar(value=self.core.typing_random_pause)
         self.create_widgets()
         self.core.set_error_callback(self.on_core_error)
+        self.core.set_confirm_callback(self.on_confirm_candidates)
         self.register_hotkey()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
         self.setup_tray()
@@ -383,6 +386,128 @@ class AnswerGUI:
     def on_core_error(self, message):
         """接收 core 后台线程抛出的错误并显示到状态栏（可能在非主线程被调用）"""
         self.root.after(0, lambda: self.status_var.set(f"错误：{message}"))
+
+    # ---------------------------------------------------------- 候选确认
+    def on_confirm_candidates(self, candidates, query):
+        """core 语义检索为中置信时回调（可能在热键线程），切回主线程弹窗"""
+        self.root.after(0, lambda: self.show_candidate_window(candidates, query))
+
+    @staticmethod
+    def _score_label(score):
+        if score >= 0.85:
+            return "高"
+        if score >= 0.72:
+            return "中"
+        return "低"
+
+    def show_candidate_window(self, candidates, query):
+        if not candidates:
+            return
+
+        # 记录弹窗前的目标窗口，输出前要还回去，否则会打进候选窗
+        target_hwnd = 0
+        try:
+            target_hwnd = int(ctypes.windll.user32.GetForegroundWindow())
+        except Exception:
+            target_hwnd = 0
+
+        old = getattr(self, "_cand_win", None)
+        if old is not None:
+            try:
+                if old.winfo_exists():
+                    old.destroy()
+            except Exception:
+                pass
+
+        win = tk.Toplevel(self.root)
+        self._cand_win = win
+        win.title("匹配到多个相近题目")
+        win.geometry("720x420")
+        win.minsize(560, 320)
+        win.attributes("-topmost", True)
+        win.transient(self.root)
+
+        ttk.Label(win, text="剪贴板里的问题：", font=("", 9, "bold")).pack(
+            anchor="w", padx=12, pady=(10, 2)
+        )
+        shown = query if len(query) <= 160 else query[:160] + "…"
+        ttk.Label(win, text=shown, wraplength=680, foreground="#444").pack(
+            anchor="w", padx=12
+        )
+        ttk.Label(
+            win,
+            text="语义检索不确定是哪一题。选中后回车输出，Esc 取消。",
+            foreground="gray",
+        ).pack(anchor="w", padx=12, pady=(8, 4))
+
+        frame = ttk.Frame(win)
+        frame.pack(fill="both", expand=True, padx=12, pady=4)
+
+        tree = ttk.Treeview(
+            frame, columns=("score", "question"), show="headings", selectmode="browse"
+        )
+        tree.heading("score", text="置信度")
+        tree.heading("question", text="候选题")
+        tree.column("score", width=72, anchor="center", stretch=False)
+        tree.column("question", width=600)
+        for h in candidates[:5]:
+            tree.insert("", "end", values=(self._score_label(h.score), h.question))
+        tree.pack(side="left", fill="both", expand=True)
+        sb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        sb.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=sb.set)
+
+        children = tree.get_children()
+        if children:
+            tree.selection_set(children[0])
+            tree.focus(children[0])
+
+        def chosen():
+            sel = tree.selection()
+            if not sel:
+                return None
+            i = tree.index(sel[0])
+            if 0 <= i < len(candidates):
+                return candidates[i]
+            return None
+
+        def do_output(event=None):
+            hit = chosen()
+            if hit is None:
+                return
+            win.destroy()
+            self._restore_focus_and_output(target_hwnd, hit)
+
+        bar = ttk.Frame(win)
+        bar.pack(fill="x", padx=12, pady=10)
+        ttk.Button(bar, text="输出选中答案", command=do_output).pack(side="right", padx=4)
+        ttk.Button(bar, text="取消", command=win.destroy).pack(side="right", padx=4)
+
+        tree.bind("<Double-1>", do_output)
+        self._cand_output = do_output
+        win.bind("<Return>", do_output)
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.deiconify()
+        win.lift()
+        tree.focus_set()
+
+    def _restore_focus_and_output(self, target_hwnd, hit):
+        """把焦点还给原来的目标窗口，再开始逐字输出"""
+
+        def worker():
+            try:
+                time.sleep(0.15)  # 等候选窗真正销毁
+                if target_hwnd:
+                    user32 = ctypes.windll.user32
+                    user32.ShowWindow(target_hwnd, 9)  # SW_RESTORE
+                    user32.SetForegroundWindow(target_hwnd)
+                    user32.BringWindowToTop(target_hwnd)
+                    time.sleep(0.12)
+            except Exception:
+                logger.exception("恢复目标窗口焦点失败")
+            self.core.output_text(hit.answer, hit.question)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def on_fallback_change(self):
         value = bool(self.fallback_var.get())

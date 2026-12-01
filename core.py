@@ -2,6 +2,8 @@ import threading
 import time
 import random
 import logging
+import os
+import json
 from unicode_input import send_unicode_char
 import pyperclip
 from config import config
@@ -21,6 +23,7 @@ class AutoAnswerCore:
         self.current_question = None
         self.matcher = QuestionMatcher([])
         self.error_callback = None
+        self.confirm_callback = None
         self.typing_speed = 0.05
         self.typing_random_pause = False
         self.auto_enter_on_symbol = True
@@ -30,6 +33,11 @@ class AutoAnswerCore:
         self.ollama_client = None
         self.input_handler = None
         self._active_provider = "ollama"
+
+        # 语义召回（未加载题库或索引未就绪时为 None，自动走原有字面匹配）
+        self.retriever = None
+        self._aliases = {}
+        self._index_thread = None
 
         self._load_config()
         self._init_ollama()
@@ -147,7 +155,98 @@ class AutoAnswerCore:
         if missing:
             logger.warning(f"题库中有 {len(missing)} 道题缺少答案，命中时会回退到 AI 生成")
         logger.info(f"题库加载完成: {len(self.questions)} 道题")
+        # 语义索引在后台构建，未就绪时检索自动回退到字面匹配
+        self._aliases = self._load_aliases(file_path)
+        self._start_index_build(file_path)
         return len(questions)
+
+    # ---------------------------------------------------------- 语义召回
+    @staticmethod
+    def _load_aliases(file_path):
+        """从 JSON 题库额外读取 aliases（解析器只取 question/answer）"""
+        if not str(file_path).lower().endswith(".json"):
+            return {}
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            return {}
+        if not isinstance(data, list):
+            return {}
+        out = {}
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            q = item.get("question", item.get("问题", ""))
+            if isinstance(q, str) and q.strip() and item.get("aliases"):
+                out[q.strip()] = [str(a) for a in item["aliases"] if str(a).strip()]
+        return out
+
+    def _retrieval_cfg(self, key, default=None):
+        return config.get("retrieval." + key, default)
+
+    def _start_index_build(self, file_path):
+        """后台构建语义索引，失败不影响主流程"""
+        if self._retrieval_cfg("mode", "semantic") != "semantic":
+            logger.info("retrieval.mode=fuzzy，跳过语义索引")
+            return
+
+        entries = []
+        for q in self.questions:
+            e = {"question": q, "answer": self.answers.get(q, "")}
+            aliases = self._aliases.get(q)
+            if aliases:
+                e["aliases"] = aliases
+            entries.append(e)
+
+        def build():
+            try:
+                from semantic import Embedder, SemanticIndex, Retriever
+                from utils import QuestionMatcher
+
+                base = os.path.dirname(os.path.abspath(__file__))
+                model_dir = self._retrieval_cfg(
+                    "model_dir", os.path.join("models", "bge-small-zh-v1.5")
+                )
+                if not os.path.isabs(model_dir):
+                    model_dir = os.path.join(base, model_dir)
+                cache_dir = self._retrieval_cfg("cache_dir", os.path.join(".cache", "semantic"))
+                if not os.path.isabs(cache_dir):
+                    cache_dir = os.path.join(base, cache_dir)
+                if not os.path.exists(model_dir):
+                    logger.warning("语义模型目录不存在，回退字面匹配: %s", model_dir)
+                    return
+
+                max_len = int(self._retrieval_cfg("max_len", 128))
+                emb = Embedder(model_dir, max_len=max_len)
+                idx = SemanticIndex(emb, cache_dir)
+                key = SemanticIndex.make_key(
+                    SemanticIndex.file_key(file_path), emb.model_id, emb.dim, max_len
+                )
+                if not (idx.is_fresh(key) and idx.load(key)):
+                    idx.build(entries)
+                    idx.save(key)
+
+                self.retriever = Retriever(
+                    index=idx,
+                    matcher=self.matcher,
+                    answers=self.answers,
+                    t_high=float(self._retrieval_cfg("t_high", 0.74)),
+                    t_low=float(self._retrieval_cfg("t_low", 0.60)),
+                    margin=float(self._retrieval_cfg("margin", 0.13)),
+                    top_k=int(self._retrieval_cfg("top_k", 5)),
+                    mode="semantic",
+                    hybrid=bool(self._retrieval_cfg("hybrid", False)),
+                    alpha=float(self._retrieval_cfg("alpha", 0.65)),
+                )
+                logger.info("语义检索就绪: %d 条 / %d 行向量", len(idx.entries), len(idx.vectors))
+            except Exception as e:
+                logger.warning("语义索引构建失败，回退字面匹配: %s", e, exc_info=True)
+                self.retriever = None
+
+        t = threading.Thread(target=build, daemon=True)
+        self._index_thread = t
+        t.start()
 
     def get_supported_formats(self):
         return self.parser_manager.get_supported_formats()
@@ -155,6 +254,10 @@ class AutoAnswerCore:
     def set_error_callback(self, callback):
         """注册错误回调，用于把后台线程里的失败反馈给界面层"""
         self.error_callback = callback
+
+    def set_confirm_callback(self, callback):
+        """注册候选确认回调。语义检索为中置信时调用，由界面层展示候选列表。"""
+        self.confirm_callback = callback
 
     def _report_error(self, message):
         logger.error(f"[答题助手] {message}")
@@ -203,6 +306,16 @@ class AutoAnswerCore:
             logger.warning(f"题目答案为空，跳过题库输出: {target!r}")
             return False
         self.current_question = target
+        threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
+        return True
+
+    def output_text(self, answer, question=None):
+        """直接输出一段答案文本（语义检索命中时走这里）"""
+        if not isinstance(answer, str) or not answer.strip():
+            logger.warning("待输出文本为空，已跳过输出")
+            return False
+        if question:
+            self.current_question = question
         threading.Thread(target=self._type_answer, args=(answer,), daemon=True).start()
         return True
 
@@ -296,15 +409,47 @@ class AutoAnswerCore:
             logger.info("剪贴板为空，跳过本次触发")
             return False
 
-        best, score = self.matcher.match(clipboard_text)
-        if best:
-            logger.info(f"[题库命中] 相似度={score:.3f} 题目={best!r}")
-            if self.output_answer(best):
-                return True
-            # 命中但答案缺失或为空，继续走 AI 兜底
-            logger.warning(f"[题库命中但无可用答案] 转入 AI 兜底: {best!r}")
-        else:
-            logger.info(f"[题库未命中] 剪贴板内容={clipboard_text[:60]!r}")
+        # L1 语义检索优先；索引未就绪时 retriever 为 None，自动走原有字面匹配
+        skip_fuzzy = False
+        retriever = self.retriever
+        if retriever is not None:
+            result = retriever.retrieve(clipboard_text)
+            logger.info(
+                "[语义检索] decision=%s score=%.3f margin=%.3f reason=%s",
+                result.decision,
+                result.hit.score if result.hit else 0.0,
+                result.margin,
+                result.reason,
+            )
+            if result.decision == "answer" and result.hit:
+                if self.output_text(result.hit.answer, result.hit.question):
+                    return True
+            elif result.decision == "confirm":
+                # 中置信不自动输出，避免把相近知识点的答案打错
+                skip_fuzzy = True
+                logger.info(
+                    "[中置信候选] %s",
+                    [h.question for h in (result.candidates or [])[:3]],
+                )
+                cb = self.confirm_callback
+                if cb is not None:
+                    try:
+                        cb(result.candidates or [], clipboard_text)
+                    except Exception:
+                        logger.exception("候选确认回调执行失败")
+                    # 已交给界面等待用户选择，不能再启动 AI 输出，否则两份内容会交错
+                    return False
+
+        if not skip_fuzzy:
+            best, score = self.matcher.match(clipboard_text)
+            if best:
+                logger.info(f"[题库命中] 相似度={score:.3f} 题目={best!r}")
+                if self.output_answer(best):
+                    return True
+                # 命中但答案缺失或为空，继续走 AI 兜底
+                logger.warning(f"[题库命中但无可用答案] 转入 AI 兜底: {best!r}")
+            else:
+                logger.info(f"[题库未命中] 剪贴板内容={clipboard_text[:60]!r}")
 
         if not config.get("knowledge_base.fallback_to_ai", False):
             logger.info("knowledge_base.fallback_to_ai 为 false，未命中即结束")

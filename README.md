@@ -87,6 +87,32 @@ pip install -r requirements.txt
 - `pywin32` - Windows API 调用
 - `openai` - ModelScope 云端 API（兼容 OpenAI SDK）
 - `fastapi`/`uvicorn`/`pydantic` - RESTful API 服务
+- `onnxruntime`/`tokenizers`/`numpy` - 语义检索（本地 embedding）
+
+### 语义检索模型（可选）
+
+语义召回需要本地 embedding 模型，首次使用前下载一次（约 24MB），之后完全离线：
+
+```bash
+mkdir -p models/bge-small-zh-v1.5
+cd models/bge-small-zh-v1.5
+
+curl -L -o model_int8.onnx \
+  "https://modelscope.cn/api/v1/models/Xenova/bge-small-zh-v1.5/repo?Revision=master&FilePath=onnx/model_int8.onnx"
+curl -L -o tokenizer.json \
+  "https://modelscope.cn/api/v1/models/Xenova/bge-small-zh-v1.5/repo?Revision=master&FilePath=tokenizer.json"
+curl -L -o config.json \
+  "https://modelscope.cn/api/v1/models/Xenova/bge-small-zh-v1.5/repo?Revision=master&FilePath=config.json"
+```
+
+模型缺失或依赖未安装时会自动回退到字面匹配，不影响程序启动。
+
+验证索引与召回效果：
+
+```bash
+python -m semantic.evaluate           # 有缓存则复用
+python -m semantic.evaluate --rebuild # 强制重建
+```
 
 ## 题库文件格式
 

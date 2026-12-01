@@ -24,7 +24,19 @@
         "fallback_to_ai": true
     },
     "typing": {
-        "speed": 0.5,
-        "random_pause": true
+        "speed": 0.604,
+        "random_pause": false
+    },
+    "retrieval": {
+        "mode": "semantic",
+        "model_dir": "models/bge-small-zh-v1.5",
+        "max_len": 128,
+        "top_k": 5,
+        "t_high": 0.74,
+        "t_low": 0.6,
+        "margin": 0.13,
+        "hybrid": false,
+        "alpha": 0.65,
+        "cache_dir": ".cache/semantic"
     }
 }

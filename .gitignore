@@ -28,3 +28,7 @@ Thumbs.db
 
 # 工具/临时
 .workbuddy/
+
+# 语义检索：模型与索引缓存不入库（模型约 24MB，缓存可重建）
+models/
+.cache/
