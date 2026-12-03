@@ -2,9 +2,15 @@
 """语义索引构建与召回评估
 
 用法：
-    python -m semantic.evaluate            # 建索引（有缓存则复用）+ 跑评估
-    python -m semantic.evaluate --rebuild  # 强制重建
+    python -m semantic.evaluate                    # 用样本题库，建索引（有缓存则复用）+ 跑评估
+    python -m semantic.evaluate --rebuild          # 强制重建
+    python -m semantic.evaluate --bank 题库.json    # 用自己的题库评估
+    python -m semantic.evaluate --cases 用例.json   # 用自己的用例评估（可选）
+
+评估用例默认内置；题库默认 data/sample_bank.json（40 条样例题）。
+样例题库仅用于验证链路，分数不代表真实题库效果。
 """
+import argparse
 import json
 import os
 import sys
@@ -16,7 +22,7 @@ sys.path.insert(0, PROJECT)
 from utils import QuestionMatcher
 from semantic import Embedder, SemanticIndex, Retriever
 
-BANK = r"C:\Users\a1731\Desktop\实训1\TM.final.json"
+DEFAULT_BANK = os.path.join(PROJECT, "data", "sample_bank.json")
 MODEL_DIR = os.path.join(PROJECT, "models", "bge-small-zh-v1.5")
 CACHE_DIR = os.path.join(PROJECT, ".cache", "semantic")
 MAX_LEN = 128
@@ -77,12 +83,12 @@ CASES = [
 ]
 
 
-def build_or_load(rebuild=False):
-    with open(BANK, "r", encoding="utf-8") as f:
+def build_or_load(bank, rebuild=False):
+    with open(bank, "r", encoding="utf-8") as f:
         entries = json.load(f)
     emb = Embedder(MODEL_DIR, max_len=MAX_LEN)
     idx = SemanticIndex(emb, CACHE_DIR)
-    key = SemanticIndex.make_key(SemanticIndex.file_key(BANK), emb.model_id, emb.dim, MAX_LEN)
+    key = SemanticIndex.make_key(SemanticIndex.file_key(bank), emb.model_id, emb.dim, MAX_LEN)
 
     if not rebuild and idx.is_fresh(key) and idx.load(key):
         print("[index] 命中缓存 %s，%d 条 / %d 行" % (key, len(idx.entries), len(idx.vectors)))
@@ -95,9 +101,46 @@ def build_or_load(rebuild=False):
     return entries, emb, idx
 
 
+def load_cases(path):
+    """可选：从 JSON 文件加载自定义用例，格式为 [[查询, 期望关键词或 null], ...]"""
+    if not path:
+        return CASES
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    if not isinstance(raw, list):
+        raise ValueError("用例文件应为二维数组: [[查询, 期望关键词或 null], ...]")
+    out = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            out.append((str(item[0]), item[1]))
+    if not out:
+        raise ValueError("用例文件为空或格式不正确")
+    return out
+
+
 def main():
-    rebuild = "--rebuild" in sys.argv
-    entries, emb, idx = build_or_load(rebuild)
+    parser = argparse.ArgumentParser(description="语义索引构建与召回评估")
+    parser.add_argument("--bank", default=DEFAULT_BANK, help="题库 JSON 路径（默认 data/sample_bank.json）")
+    parser.add_argument("--cases", default=None, help="自定义用例 JSON 路径（可选）")
+    parser.add_argument("--rebuild", action="store_true", help="强制重建索引")
+    args = parser.parse_args()
+
+    if not os.path.exists(args.bank):
+        parser.error("题库文件不存在: %s" % args.bank)
+    if not os.path.isdir(MODEL_DIR) or not os.path.exists(os.path.join(MODEL_DIR, "model_int8.onnx")):
+        parser.error(
+            "未找到本地语义模型。请先运行 python scripts/download_model.py 下载模型，"
+            "或将检索模式改为 fuzzy。"
+        )
+
+    cases = load_cases(args.cases)
+    print("[config] 题库: %s" % args.bank)
+    print("[config] 用例: %d 条正样本 + %d 条负样本" % (
+        sum(1 for _, e in cases if e is not None),
+        sum(1 for _, e in cases if e is None),
+    ))
+
+    entries, emb, idx = build_or_load(args.bank, args.rebuild)
     questions = [e["question"] for e in entries]
     answers = {e["question"]: e["answer"] for e in entries}
     matcher = QuestionMatcher(questions)
@@ -110,7 +153,7 @@ def main():
     neg_total = neg_bad = 0
     rows = []
 
-    for q, expect in CASES:
+    for q, expect in cases:
         hits = idx.search(q, top_k=5)
         top1 = hits[0] if hits else None
         second = hits[1].score if len(hits) > 1 else 0.0

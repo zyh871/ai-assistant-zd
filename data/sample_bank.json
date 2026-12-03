@@ -1,0 +1,202 @@
+[
+  {
+    "question": "Vue3 响应式是怎么实现的？",
+    "aliases": ["Vue3 响应式原理", "Vue3 的响应式是怎么实现的"],
+    "answer": "通过 Proxy 代理对象拦截 get/set，配合 effect 收集依赖实现响应式。"
+  },
+  {
+    "question": "Vue 组件通信方式有哪些？",
+    "aliases": ["组件之间怎么传值", "Vue 组件传值方式"],
+    "answer": "props / emit、provide-inject、事件总线、Pinia 等，按组件关系选择。"
+  },
+  {
+    "question": "React Hooks 有哪些常用 API？",
+    "aliases": ["react hooks 有哪些", "React 常用 Hooks"],
+    "answer": "useState、useEffect、useMemo、useCallback、useRef、useContext 等。"
+  },
+  {
+    "question": "JS 检查数据类型的方法有哪些？",
+    "aliases": ["js 判断数据类型的方法", "JavaScript 类型判断"],
+    "answer": "typeof、instanceof、Object.prototype.toString.call、Array.isArray。"
+  },
+  {
+    "question": "Vue 的 diff 算法做了哪些优化？",
+    "aliases": ["vue diff 算法优化点"],
+    "answer": "同层比较、双端指针、key 复用节点、静态节点提升。"
+  },
+  {
+    "question": "为什么要用 nextTick？",
+    "aliases": ["nextTick 的作用"],
+    "answer": "Vue 异步更新 DOM，nextTick 在下次 DOM 更新循环结束后执行回调。"
+  },
+  {
+    "question": "说说 Promise 的三种状态",
+    "aliases": ["Promise 状态有哪些"],
+    "answer": "pending、fulfilled、rejected，状态一旦改变不可再变。"
+  },
+  {
+    "question": "keep-alive 组件缓存是怎么做的？",
+    "aliases": ["组件缓存是怎么做的", "Vue keep-alive 原理"],
+    "answer": "keep-alive 缓存组件实例，用 activated/deactivated 管理生命周期。"
+  },
+  {
+    "question": "Axios 拦截器怎么用？",
+    "aliases": ["axios 拦截器怎么用"],
+    "answer": "axios.interceptors.request.use 和 response.use 分别在请求前后拦截处理。"
+  },
+  {
+    "question": "前端怎么实现深拷贝？",
+    "aliases": ["深拷贝的实现方式"],
+    "answer": "JSON.parse(JSON.stringify) 有局限；完整方案用递归或 structuredClone。"
+  },
+  {
+    "question": "B 树和 B+ 树的底层结构区别",
+    "aliases": ["B+ 树的底层结构", "B树与B+树"],
+    "answer": "B+ 树非叶节点只存索引，数据全在叶子节点且叶子间有链表。"
+  },
+  {
+    "question": "什么是 RAG？完整流程是怎样的",
+    "aliases": ["RAG 的完整流程", "检索增强生成流程"],
+    "answer": "文档切分→向量化入库→检索召回→拼装上下文→大模型生成答案。"
+  },
+  {
+    "question": "什么是向量数据库？怎么选型",
+    "aliases": ["向量数据库怎么选型"],
+    "answer": "专门存储和检索向量的数据库；选型看数据规模、检索性能、部署方式。"
+  },
+  {
+    "question": "文本分块 chunk 大小怎么定？",
+    "aliases": ["chunk 大小怎么定", "RAG 分块策略"],
+    "answer": "按语义完整性和模型上下文窗口权衡，常见 300-800 token 并加 overlap。"
+  },
+  {
+    "question": "怎么降低大模型幻觉？",
+    "aliases": ["大模型幻觉的应对方法"],
+    "answer": "RAG 引入外部知识、要求给出处、低温采样、结果校验与人工复核。"
+  },
+  {
+    "question": "Agent 的记忆机制怎么设计？",
+    "aliases": ["Agent 的记忆怎么设计"],
+    "answer": "分短期记忆（上下文窗口）与长期记忆（向量库/摘要），按需检索注入。"
+  },
+  {
+    "question": "多智能体和单智能体有什么区别？",
+    "aliases": ["多智能体和单智能体有什么区别"],
+    "answer": "多智能体通过角色分工与协作完成复杂任务，单智能体独立决策。"
+  },
+  {
+    "question": "Function Calling 的完整流程",
+    "aliases": ["Function Calling 的完整流程", "函数调用流程"],
+    "answer": "定义工具 schema→模型输出调用参数→执行函数→把结果回灌模型。"
+  },
+  {
+    "question": "MCP 是什么？",
+    "aliases": ["MCP 协议介绍"],
+    "answer": "Model Context Protocol，统一大模型与外部工具/数据源的接入协议。"
+  },
+  {
+    "question": "流式输出怎么实现？",
+    "aliases": ["流式输出怎么实现", "SSE 流式响应"],
+    "answer": "服务端用 SSE 或 WebSocket 逐 token 推送，前端增量渲染。"
+  },
+  {
+    "question": "OutputParser 有什么用？",
+    "aliases": ["输出解析器 OutputParser"],
+    "answer": "把模型自由文本输出解析为结构化对象，便于后续程序处理。"
+  },
+  {
+    "question": "什么是 LangGraph？",
+    "aliases": ["LangGraph 是什么"],
+    "answer": "基于图结构编排 LLM 应用状态流转的框架，支持循环与条件分支。"
+  },
+  {
+    "question": "简述 LangGraph 中 State 和 Node 的作用",
+    "aliases": ["LangGraph 的 State 和 Node 是什么"],
+    "answer": "State 承载共享状态，Node 是处理节点，边决定状态如何流转。"
+  },
+  {
+    "question": "Temperature 怎么设置？",
+    "aliases": ["Temperature 怎么设置", "大模型温度参数"],
+    "answer": "越低越确定，越高越随机；事实问答用低值，创意生成用高值。"
+  },
+  {
+    "question": "上下文窗口超了怎么办？",
+    "aliases": ["上下文窗口超了怎么办"],
+    "answer": "压缩历史、摘要、分块检索只取相关片段或换更长窗口模型。"
+  },
+  {
+    "question": "Rerank 重排是什么？",
+    "aliases": ["Rerank 重排是什么", "重排模型作用"],
+    "answer": "对召回候选按与查询的相关性重新打分排序，提升 top 结果质量。"
+  },
+  {
+    "question": "微调和 RAG 有什么区别？",
+    "aliases": ["微调和 RAG 有什么区别"],
+    "answer": "微调改模型参数注入知识，RAG 在推理时外挂知识，成本与更新方式不同。"
+  },
+  {
+    "question": "提示词注入怎么防？",
+    "aliases": ["提示词注入怎么防"],
+    "answer": "隔离system与用户输入、输出校验、最小权限、对工具调用二次确认。"
+  },
+  {
+    "question": "RAG 检索时权限怎么控制？",
+    "aliases": ["RAG 检索时权限怎么控制"],
+    "answer": "在索引元数据携带 ACL，检索阶段按用户权限过滤后再拼上下文。"
+  },
+  {
+    "question": "高并发和突发流量怎么处理？",
+    "aliases": ["高并发怎么处理"],
+    "answer": "缓存、限流、削峰填谷、水平扩容与无状态服务设计。"
+  },
+  {
+    "question": "怎么保证数据一致性？",
+    "aliases": ["怎么保证数据一致性"],
+    "answer": "按场景选事务、分布式事务、最终一致性与补偿机制。"
+  },
+  {
+    "question": "知识库版本管理怎么做？",
+    "aliases": ["知识库文档怎么更新", "知识库版本管理"],
+    "answer": "文档带版本号与时间戳，索引可重建，变更走审核与灰度发布。"
+  },
+  {
+    "question": "React 中的性能优化手段",
+    "aliases": ["React 怎么优化性能"],
+    "answer": "React.memo、useMemo/useCallback、虚拟列表、减少不必要渲染。"
+  },
+  {
+    "question": "多 Agent 编排方式有哪些？",
+    "aliases": ["多 Agent 怎么编排"],
+    "answer": "按角色分工，通过 Message 传递与 Supervisor 调度协作。"
+  },
+  {
+    "question": "让大模型输出结构化数据的方法",
+    "aliases": ["大模型输出 JSON 不稳定怎么办", "结构化数据输出"],
+    "answer": "用 JSON Schema 约束、Function Calling 或输出解析器校验重试。"
+  },
+  {
+    "question": "RAG 召回不准怎么排查？",
+    "aliases": ["RAG 检索不准怎么排查", "RAG召回不准"],
+    "answer": "依次检查分块、embedding 模型、query 改写、阈值与重排策略。"
+  },
+  {
+    "question": "Embedding 模型怎么选？",
+    "aliases": ["Embedding 模型怎么选"],
+    "answer": "看语言支持、向量维度、领域适配、推理成本与许可协议。"
+  },
+  {
+    "question": "LangGraph 该不该用？",
+    "aliases": ["LangGraph 该不该用"],
+    "answer": "简单线性流程不需要；有状态、循环、多分支协作时才值得引入。"
+  },
+  {
+    "question": "异步编程 asyncio 有什么坑？",
+    "aliases": ["异步编程 asyncio 有什么坑"],
+    "answer": "阻塞调用混入事件循环、协程未 await、共享状态并发安全。"
+  },
+  {
+    "question": "MySQL 索引失效的场景",
+    "aliases": ["MySQL 索引失效的场景"],
+    "answer": "隐式类型转换、前导模糊查询、函数包裹列、OR 与非最左前缀。"
+  }
+]

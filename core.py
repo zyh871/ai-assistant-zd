@@ -213,8 +213,13 @@ class AutoAnswerCore:
                 cache_dir = self._retrieval_cfg("cache_dir", os.path.join(".cache", "semantic"))
                 if not os.path.isabs(cache_dir):
                     cache_dir = os.path.join(base, cache_dir)
-                if not os.path.exists(model_dir):
-                    logger.warning("语义模型目录不存在，回退字面匹配: %s", model_dir)
+                if not os.path.exists(model_dir) or not os.path.exists(
+                    os.path.join(model_dir, "model_int8.onnx")
+                ):
+                    logger.warning(
+                        "语义模型缺失，回退字面匹配。请运行: python scripts/download_model.py "
+                        "下载模型，或在 config.json 将 retrieval.mode 设为 fuzzy。"
+                    )
                     return
 
                 max_len = int(self._retrieval_cfg("max_len", 128))

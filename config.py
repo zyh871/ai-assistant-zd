@@ -26,7 +26,26 @@ class Config:
         else:
             self.config_file = config_file
         self.config = self.load_default_config()
+        self._ensure_config_file()
         self.load()
+
+    def _ensure_config_file(self):
+        """首次运行：从 config.example.json 生成 config.json，避免用户手动复制。"""
+        if os.path.exists(self.config_file):
+            return
+        example = os.path.join(_APP_DIR, "config.example.json")
+        try:
+            if os.path.exists(example):
+                with open(example, "r", encoding="utf-8") as f:
+                    content = f.read()
+            else:
+                content = json.dumps(self.config, indent=4, ensure_ascii=False)
+            with open(self.config_file, "w", encoding="utf-8") as f:
+                f.write(content)
+            logger.info("首次运行：已从示例生成配置文件 %s", self.config_file)
+        except OSError as e:
+            # 只读目录等场景：继续用内存默认配置，不阻断启动
+            logger.warning("无法生成配置文件，将使用内存默认配置: %s", e)
 
     def load_default_config(self):
         """加载默认配置"""
