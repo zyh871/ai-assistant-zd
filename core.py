@@ -336,6 +336,7 @@ class AutoAnswerCore:
                 prompt=question,
                 system=SYSTEM_PROMPT,
                 options={"temperature": 0.2},
+                think=False,
             )
             return response.get("response", "")
         except Exception as e:
@@ -374,6 +375,7 @@ class AutoAnswerCore:
         raise RuntimeError(f"未知的提供者: {provider}")
 
     def output_ai_answer(self, question):
+        logger.info("[AI 生成] 开始，提供者=%s", self._active_provider)
         # 预先检查是否至少有一个提供者可用
         ollama_ok = bool(self.ollama_client and self.ollama_client.get_active_model())
         modelscope_ok = self.ai_service.is_ready()
@@ -397,6 +399,7 @@ class AutoAnswerCore:
             if not answer or not str(answer).strip():
                 self._report_error("AI 返回了空答案")
                 return
+            logger.info("[AI 生成] 完成，答案字符数=%d", len(str(answer).strip()))
             self._type_answer(str(answer))
 
         threading.Thread(target=generate_and_type, daemon=True).start()
@@ -430,20 +433,21 @@ class AutoAnswerCore:
                 if self.output_text(result.hit.answer, result.hit.question):
                     return True
             elif result.decision == "confirm":
-                # 中置信不自动输出，避免把相近知识点的答案打错
                 skip_fuzzy = True
-                logger.info(
-                    "[中置信候选] %s",
-                    [h.question for h in (result.candidates or [])[:3]],
-                )
-                cb = self.confirm_callback
-                if cb is not None:
-                    try:
-                        cb(result.candidates or [], clipboard_text)
-                    except Exception:
-                        logger.exception("候选确认回调执行失败")
-                    # 已交给界面等待用户选择，不能再启动 AI 输出，否则两份内容会交错
-                    return False
+                if config.get("knowledge_base.fallback_to_ai", False):
+                    logger.info("[语义检索] 结果不确定，按 AI 兜底设置调用模型")
+                else:
+                    logger.info(
+                        "[中置信候选] %s",
+                        [h.question for h in (result.candidates or [])[:3]],
+                    )
+                    cb = self.confirm_callback
+                    if cb is not None:
+                        try:
+                            cb(result.candidates or [], clipboard_text)
+                        except Exception:
+                            logger.exception("候选确认回调执行失败")
+                        return False
 
         if not skip_fuzzy:
             best, score = self.matcher.match(clipboard_text)

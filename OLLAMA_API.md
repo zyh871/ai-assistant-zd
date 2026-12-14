@@ -29,7 +29,7 @@ client = OllamaClient(host="192.168.1.100", port=11435, timeout=90)
     "host": "localhost",
     "port": 11434,
     "timeout": 60,
-    "default_model": "qwen2.5:7b"
+    "default_model": "qwen3.5:4b"
   }
 }
 ```
@@ -57,7 +57,7 @@ for model in models:
 
 ```python
 # 加载指定模型
-result = client.load_model("qwen2.5:7b")
+result = client.load_model("qwen3.5:4b")
 # 返回: {"status": "successfully loaded"}
 ```
 
@@ -70,17 +70,19 @@ result = client.load_model("qwen2.5:7b")
 # 同步调用
 response = client.generate(
     prompt="请解释一下什么是量子计算",
-    model="qwen2.5:7b",
+    model="qwen3.5:4b",
     options={"temperature": 0.3, "num_predict": 128},
-    system="你是一位专业的物理学教授"
+    system="你是一位专业的物理学教授",
+    think=False
 )
 print(response["response"])
 
 # 流式调用 (适用于长文本生成)
 for chunk in client.generate(
     prompt="写一首关春的诗",
-    model="qwen2.5:7b",
-    stream=True
+    model="qwen3.5:4b",
+    stream=True,
+    think=False
 ):
     print(chunk)  # 每个 chunk 为一个 JSON 字符串
 ```
@@ -98,8 +100,9 @@ messages = [
 
 response = client.chat(
     messages=messages,
-    model="qwen2.5:7b",
-    format="json"  # 可选: 强制 JSON 输出格式
+    model="qwen3.5:4b",
+    format="json",  # 可选: 强制 JSON 输出格式
+    think=False
 )
 print(response["message"]["content"])
 ```
@@ -110,7 +113,7 @@ print(response["message"]["content"])
 从内存中卸载指定模型以释放显存。
 
 ```python
-client.unload_model("qwen2.5:7b")
+client.unload_model("qwen3.5:4b")
 ```
 
 ---
@@ -129,7 +132,7 @@ client.unload_model("qwen2.5:7b")
 **推荐使用方式：**
 ```python
 try:
-    response = client.generate(prompt="Hello", model="qwen2.5:7b")
+    response = client.generate(prompt="Hello", model="qwen3.5:4b")
     print(response["response"])
 except OllamaClientError as e:
     print(f"Ollama 服务异常: {e}")
@@ -150,6 +153,7 @@ except ValueError as e:
 | `options` | dict | 否 | 模型选项 (temperature, num_predict 等) |
 | `system` | str | 否 | 系统提示词 (仅 Generate) |
 | `format` | str | 否 | 输出格式 (`json`) |
+| `think` | bool | 否 | 控制模型是否返回思考内容 (例如设为 `False` 以直接获取答案) |
 | `keep_alive` | int/str | 否 | 模型在内存中存活时间 (默认 5分钟) |
 
 ---

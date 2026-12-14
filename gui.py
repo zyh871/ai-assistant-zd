@@ -71,7 +71,7 @@ class AnswerGUI:
         ttk.Button(frame_trigger, text="从剪贴板匹配并输出 (F8)", command=self.trigger_output).pack(side="left", padx=5)
 
         self.fallback_var = tk.BooleanVar(value=bool(config.get("knowledge_base.fallback_to_ai", True)))
-        ttk.Checkbutton(frame_trigger, text="题库未命中时用 AI 生成",
+        ttk.Checkbutton(frame_trigger, text="题库无可靠匹配时用 AI 生成",
                 variable=self.fallback_var,
                 command=self.on_fallback_change).pack(side="left", padx=10)
 
@@ -202,10 +202,11 @@ class AnswerGUI:
         self.model_combo["values"] = model_names
         if model_names:
             active_model = config.get("ollama.active_model", "")
+            default_model = config.get("ollama.default_model") or "qwen3.5:4b"
             if active_model and active_model in model_names:
                 self.model_combo.set(active_model)
-            elif "qwen3:4b" in model_names:
-                self.model_combo.set("qwen3:4b")
+            elif default_model in model_names:
+                self.model_combo.set(default_model)
             else:
                 self.model_combo.current(0)
             self._on_model_selected(None)
@@ -436,7 +437,7 @@ class AnswerGUI:
         )
         ttk.Label(
             win,
-            text="语义检索不确定是哪一题。选中后回车输出，Esc 取消。",
+            text="语义检索不确定是哪一题。选中候选输出，或确认题库没有时让 AI 回答。",
             foreground="gray",
         ).pack(anchor="w", padx=12, pady=(8, 4))
 
@@ -478,9 +479,15 @@ class AnswerGUI:
             win.destroy()
             self._restore_focus_and_output(target_hwnd, hit)
 
+        def do_ai_answer():
+            win.destroy()
+            self.status_var.set("已选择 AI 回答，正在生成...")
+            self._restore_focus_and_ai_answer(target_hwnd, query)
+
         bar = ttk.Frame(win)
         bar.pack(fill="x", padx=12, pady=10)
         ttk.Button(bar, text="输出选中答案", command=do_output).pack(side="right", padx=4)
+        ttk.Button(bar, text="题库没有，用 AI 回答", command=do_ai_answer).pack(side="right", padx=4)
         ttk.Button(bar, text="取消", command=win.destroy).pack(side="right", padx=4)
 
         tree.bind("<Double-1>", do_output)
@@ -495,19 +502,32 @@ class AnswerGUI:
         """把焦点还给原来的目标窗口，再开始逐字输出"""
 
         def worker():
-            try:
-                time.sleep(0.15)  # 等候选窗真正销毁
-                if target_hwnd:
-                    user32 = ctypes.windll.user32
-                    user32.ShowWindow(target_hwnd, 9)  # SW_RESTORE
-                    user32.SetForegroundWindow(target_hwnd)
-                    user32.BringWindowToTop(target_hwnd)
-                    time.sleep(0.12)
-            except Exception:
-                logger.exception("恢复目标窗口焦点失败")
+            self._restore_target_focus(target_hwnd)
             self.core.output_text(hit.answer, hit.question)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _restore_focus_and_ai_answer(self, target_hwnd, query):
+        """恢复原目标窗口焦点后，让 AI 生成并输出答案"""
+
+        def worker():
+            self._restore_target_focus(target_hwnd)
+            self.core.output_ai_answer(query)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    @staticmethod
+    def _restore_target_focus(target_hwnd):
+        try:
+            time.sleep(0.15)
+            if target_hwnd:
+                user32 = ctypes.windll.user32
+                user32.ShowWindow(target_hwnd, 9)  # SW_RESTORE
+                user32.SetForegroundWindow(target_hwnd)
+                user32.BringWindowToTop(target_hwnd)
+                time.sleep(0.12)
+        except Exception:
+            logger.exception("恢复目标窗口焦点失败")
 
     def on_fallback_change(self):
         value = bool(self.fallback_var.get())

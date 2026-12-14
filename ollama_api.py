@@ -61,7 +61,7 @@ class OllamaModelManager:
             logger.error(f"扫描模型目录失败: {e}")
 
     def _resolve_model_name(self, manifest_path: str, manifests_dir: str) -> Optional[str]:
-        """将 manifest 路径解析为模型名 (如 qwen3:4b 或 namespace/model:tag)
+        """将 manifest 路径解析为模型名 (如 qwen3.5:4b 或 namespace/model:tag)
 
         保留命名空间，但对 library 命名空间省略，以与 Ollama API 返回名一致。
         """
@@ -395,7 +395,7 @@ class OllamaClient:
 
     def generate(self, prompt, model=None, options=None, system=None,
                  template=None, context=None, format=None, stream=False,
-                 raw=False, keep_alive=None):
+                 raw=False, keep_alive=None, think=None):
         if not prompt or not isinstance(prompt, str):
             raise ValueError("prompt 必须是非空字符串")
 
@@ -417,6 +417,8 @@ class OllamaClient:
             payload["raw"] = raw
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
+        if think is not None:
+            payload["think"] = think
 
         url = f"{self.base_url}/api/generate"
         if stream:
@@ -424,7 +426,7 @@ class OllamaClient:
         return self._request("POST", url, json_data=payload)
 
     def chat(self, messages, model=None, options=None, template=None,
-             format=None, stream=False, keep_alive=None):
+             format=None, stream=False, keep_alive=None, think=None):
         if not isinstance(messages, list) or len(messages) == 0:
             raise ValueError("messages 必须是非空列表")
         for msg in messages:
@@ -443,6 +445,8 @@ class OllamaClient:
             payload["format"] = format
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
+        if think is not None:
+            payload["think"] = think
 
         url = f"{self.base_url}/api/chat"
         if stream:

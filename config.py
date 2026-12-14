@@ -58,7 +58,7 @@ class Config:
                 "timeout": 60,
                 "model_directory": "",
                 "active_model": "",
-                "default_model": ""
+                "default_model": "qwen3.5:4b"
             },
             "ai": {
                 "enabled": False,

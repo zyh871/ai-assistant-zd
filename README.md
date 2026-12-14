@@ -6,7 +6,7 @@
 
 - **本地语义检索**：24MB 本地 embedding 模型（ONNX CPU 推理），无需 torch、无需联网即可理解自然改述
 - **分层检索与置信分档**：精确匹配 → 语义召回（`answer`/`confirm`/`miss` 三档）→ 字面兜底 → AI 兜底
-- **候选确认窗**：中置信时弹出候选列表让用户选择，避免错答
+- **候选确认窗**：中置信时可选题库答案；题库没有对应题目时可直接让 AI 回答
 - **双 AI 提供者支持**：Ollama 本地模型（离线运行）和 ModelScope 云端 API（在线运行）
 - **智能提供者切换**：可在界面中一键切换本地/云端模型，配置持久化保存
 - **多格式题库支持**：支持加载 .docx、.txt、.md、.json 格式的题库文件
@@ -43,10 +43,12 @@ main.py（程序入口）
 F8
  ├─ 语义索引就绪
  │    ├─ answer  → 直接输出题库答案（不调用 AI）
- │    ├─ confirm → 弹候选窗，用户选择后输出；取消则不输出
+ │    ├─ confirm → AI 兜底开启时调用模型；关闭时弹候选窗供用户确认
  │    └─ miss    → 字面匹配兜底 → AI 兜底
- └─ 索引未就绪 / mode=fuzzy → 完全保持字面匹配行为
+ └─ 索引未就绪 / mode=fuzzy → 完全保持字面匹配行为；未命中时按设置调用 AI
 ```
+
+`knowledge_base.fallback_to_ai` 开启时，语义检索未命中或无法可靠确认时由当前 AI 提供者生成答案；关闭时，中置信结果改由候选窗口等待人工选择。
 
 ## 环境要求
 
@@ -127,7 +129,8 @@ python scripts/download_model.py
        "host": "127.0.0.1",
        "port": 11434,
        "model_directory": "D:\\path\\to\\ollama_models",
-       "active_model": "qwen3:4b"
+       "active_model": "qwen3.5:4b",
+       "default_model": "qwen3.5:4b"
    }
    ```
 
